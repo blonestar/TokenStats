@@ -42,10 +42,19 @@ export type ProviderSource = SourceDefinition & {
 export type ProviderMigration = {
   id: string
   version: number
+  // When this returns true, the database creates and verifies a backup before running the migration.
+  requiresBackup?: (database: Database.Database) => boolean
   migrate: (database: Database.Database) => void
 }
 
+// Usage and time of an event written by an earlier parser version, used to carry timestamps over during a rebuild.
+export type LegacyUsage = Pick<UsageEvent, 'inputTokens' | 'outputTokens' | 'cachedInputTokens' | 'cacheWriteInputTokens' | 'reasoningOutputTokens' | 'totalTokens' | 'occurredAt'>
+
 export interface IngestionStore {
+  providerMigrationPending(id: string, version: number): boolean
+  transaction<T>(work: () => T): T
+  legacyEvents(sourceId: string, sessionId: string, parserVersion: string): LegacyUsage[]
+  deleteLegacyEvents(sourceId: string, sessionId: string, parserVersion: string): number
   getCursor(sourceId: string, relativeFile: string): number
   getFileSignature(sourceId: string, relativeFile: string): string | null
   setFileSignature(sourceId: string, relativeFile: string, signature: string): void

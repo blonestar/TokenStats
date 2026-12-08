@@ -19,17 +19,20 @@ Schema version 2 stores bounded model identifiers alongside token metadata,
 schema version 3 completes the compatible storage transition, schema version 4
 adds a non-content inclusion flag, and schema version 5 stores non-content OTel
 file metadata. Schema version 6 adds only a non-content provider-migration
-ledger, and schema version 7 adds a non-content one-hour cache-write token
-count. The registered `claude-file-identifiers@1` migration converts any
+ledger, schema version 7 adds a non-content one-hour cache-write token
+count, and schema version 8 adds a `(source_id, session_id)` index. The registered `claude-file-identifiers@1` migration converts any
 legacy Claude file references to opaque IDs. Claude imports assistant-message
 usage only, normalizes uncached input, cache-read, and cache-write counts to
 the inclusive input total, stores the one-hour cache-write count separately,
 and stores no content or project/file path. Its `claude-jsonl-v4` parser
 version resets Claude cursors and safely updates already imported events with
 the corrected input and cache breakdown. The
-`codex-jsonl-v3` migration path resets only Codex cursors, rescans read-only
-source records, and fills missing model metadata without changing event IDs or
-counting duplicate rows as new imports. Copilot selects one view per
+`codex-jsonl-v4` parser keys Codex rows by thread ID and derives event IDs
+from response IDs or usage tuples, never from paths, offsets, or content. Its
+`codex-thread-keys@1` migration first creates and verifies a local backup,
+then re-keys earlier Codex rows; the next scan rebuilds each thread that still
+has a rollout file and keeps rows of threads without one
+([codex-usage.md](codex-usage.md)). Copilot selects one view per
 session (per-request usage records, per-request rows of the CLI session store,
 or the latest cumulative snapshot) and never sums views. From the session
 store it reads only the session ID, model, timestamp, and token columns of

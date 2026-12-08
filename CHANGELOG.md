@@ -4,6 +4,18 @@ User-facing changes in each TokenStats release. Entries are grouped under
 `New`, `Improved`, `Fixed`, `Pricing`, and `Platform`. The newest version must
 match `package.json`; the test suite and release workflow enforce this.
 
+## [0.1.17] - 2026-12-08
+
+### Fixed
+- Codex totals are no longer inflated after Codex rewrites its session files: each model request is counted once, so earlier duplicates are removed.
+- Forked Codex threads no longer count the history they copied from the parent thread.
+- Codex context-compaction requests are now counted, and the token re-estimates written after compaction are not.
+- Codex sessions in `archived_sessions` are imported, and moving a session there no longer counts it twice.
+
+### Improved
+- The `CODEX_HOME` environment variable is respected.
+- Before the first Codex rebuild, TokenStats saves a verified backup of the local database in the `backups` folder.
+
 ## [0.1.16] - 2026-12-08
 
 ### Fixed

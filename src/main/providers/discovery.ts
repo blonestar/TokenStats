@@ -1,5 +1,7 @@
-import { isAbsolute } from 'node:path'
+import nodePath from 'node:path'
 
-export function sourceRoot(override: string | undefined, fallback: string): string {
-  return override && isAbsolute(override) ? override : fallback
+export type PathApi = Pick<typeof nodePath, 'isAbsolute' | 'join'>
+
+export function sourceRoot(override: string | undefined, fallback: string, path: PathApi = nodePath): string {
+  return override && path.isAbsolute(override) ? override : fallback
 }

@@ -19,6 +19,8 @@ credentials, and raw logs are not stored.
 ## Current features
 
 - Codex, Claude Code, and GitHub Copilot usage import.
+- Codex usage counted once per model request, including compaction requests,
+  forked threads, and archived sessions.
 - Complete GitHub Copilot CLI usage, including active sessions, with no setup; optional OTel support.
 - Dashboard with time periods, custom date ranges, and Line/Bar/Pie charts.
 - Usage breakdown by source and model, with session counts and per-model

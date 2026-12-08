@@ -39,20 +39,40 @@
   RPM, Windows clean-machine/support, macOS clean-machine/production support,
   and broader distribution readiness remain unverified; publication does not establish those
   claims.
-- The Codex parser is `codex-jsonl-v3`: it ingests only per-event
-  `last_token_usage`, tracks bounded model metadata from
-  `turn_context.payload.model` and Codex thread settings,
-  preserves stable event IDs, and resets only Codex cursors when a parser
-  version change requires metadata backfill. SQLite schema version 2 adds the
+- The Codex parser is `codex-jsonl-v4` (`src/main/codex.ts`, described in
+  `docs/codex-usage.md`). It imports every top-level `token_usage_record`
+  (event ID from thread ID and response ID) and a `token_count` only when its
+  cumulative total changed and no record since the previous `token_count`
+  carries the same usage (event ID from the fork-lineage root thread ID and the
+  total/last usage tuples). It skips subagent fork history at or before
+  `subagent_history_start_ordinal`; legacy user-fork replays collapse onto the
+  parent's event IDs, so ancestors are scanned first. Model metadata comes from
+  `turn_context.payload.model`, Codex thread settings, or a record's `model`.
+  Rows, cursors, and signatures are keyed by the thread ID from the rollout
+  file name, so a file moved to `archived_sessions/` is the same thread. The
+  file signature stores a hash of the bytes before the cursor plus the parser
+  state; a mismatch rescans the file from 0, and content-derived IDs make an
+  in-place rewrite import zero new rows. A full parse of a thread removes that
+  thread's rows from earlier parser versions after carrying their
+  `occurred_at` over to matching usage. The registered `codex-thread-keys@1`
+  migration creates and verifies a `VACUUM INTO` backup in
+  `<userData>/backups` (`database-backup.ts`) before re-keying legacy Codex
+  rows to thread IDs; rows of threads without any file are kept. If that
+  backup fails, the migration stays pending and the Codex scan reports an
+  error until it succeeds (`providerMigrationPending`). Each thread's stored
+  state also keeps its lineage root so IDs survive a deleted ancestor file. SQLite schema version 2 adds the
   non-content `usage_events.model` field; schema version 3 completes the
   compatible storage transition; schema version 4 adds the non-content
   inclusion flag and schema version 5 stores non-content OTel file metadata
   used for safe fallback reconciliation. Schema version 6 adds the
   provider-migration ledger; schema version 7 adds the non-content Claude
-  one-hour cache-write token count. The registered
+  one-hour cache-write token count; schema version 8 adds a
+  `(source_id, session_id)` index. A provider migration may declare
+  `requiresBackup`; the backup is verified before the migration runs. The registered
   `claude-file-identifiers@1` migration converts any legacy Claude file
   references to opaque IDs.
-- Current-user scanning covers Codex `~/.codex/sessions`, Claude Code
+- Current-user scanning covers Codex `${CODEX_HOME:-~/.codex}/sessions` and
+  `archived_sessions`, Claude Code
   `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`, and GitHub Copilot
   `${COPILOT_HOME:-~/.copilot}/session-state`. Copilot also reads allowlisted
   numeric columns of `assistant_usage_events` in `<copilot-home>/session-store.db`
@@ -315,7 +335,19 @@ readiness.
   parser-version backfill, period grouping, incremental cursors,
   idempotency/snapshot replacement, OTel complete/partial spans and fallback
   reconciliation, malformed records, privacy columns, database backup/reset
-  behavior, and main-process reset IPC guards.
+  behavior, and main-process reset IPC guards. `tests/codex-v4.test.ts`, with
+  anonymized builders in `tests/support/codex-rollout.ts`, covers the Codex
+  paginated rewrite, legacy and subagent forks, compaction records, mixed and
+  `token_count`-only files, duplicates, archived files, `CODEX_HOME` (including
+  Windows paths), long lines, `info: null`, a deleted ancestor file, and the
+  v3-to-v4 migration with its backup, including a failed backup.
+- A read-only reconciliation on the current Fedora host ran `codex-jsonl-v4`
+  against a copy of the live database (1,771 threads): 15.007B Codex tokens,
+  matching an independent per-thread total from the raw files (final
+  cumulative total minus inherited fork base plus record-only compaction
+  requests) within 0.42M tokens across 3 threads. Codex
+  `state_5.sqlite` `threads.tokens_used` (22.92B) matches the final cumulative
+  totals, which include 7.94B of inherited fork base.
 - Source visibility/inclusion settings persistence/validation, their
   dashboard and tray filtering, and the source-settings IPC are covered by
   `tests/source-settings.test.ts` and `tests/window-tray.test.ts`.
