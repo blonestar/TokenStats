@@ -96,9 +96,15 @@
   The bottom source
   cards are toggles: clicking one excludes that harness from all dashboard
   statistics (totals, cost estimate, trends, model breakdown) and grays the
-  card out; clicking again includes it. Settings has a Harnesses section with
-  a visibility checkbox per registered source; a hidden source disappears from
-  the dashboard and is also left out of statistics. Both lists are persisted
+  card out; clicking again includes it. The Settings page
+  (`src/renderer/src/settings/`) uses a full-width layout with a sidebar
+  (horizontal tabs below 940px) for Harnesses, Data refresh, Updates, Data &
+  reset, and About sections; the selected section is persisted in renderer
+  `localStorage`, and save failures are shown inside the affected section.
+  The Harnesses section lists each registered source with its status, last
+  scan, and "Show on dashboard" / "Include in statistics" switches; a hidden
+  source disappears from the dashboard and is also left out of statistics.
+  The source-status footer is shown only on the dashboard. Both lists are persisted
   in `source-settings.json` under Electron `userData`
   (`src/main/source-settings.ts`), validated against the provider registry,
   applied as a query-time filter in the main process, and also applied to the
@@ -284,6 +290,8 @@ readiness.
 - Source visibility/inclusion settings persistence/validation, their
   dashboard and tray filtering, and the source-settings IPC are covered by
   `tests/source-settings.test.ts` and `tests/window-tray.test.ts`.
+  The persisted Settings section choice is covered by
+  `tests/settings-preferences.test.ts`.
 - Refresh-settings persistence/validation, one-minute scheduler behavior,
   startup scan state, main-process refresh IPC, and window/tray lifecycle
   including the tray tooltip token/cost summary refresh are covered by
