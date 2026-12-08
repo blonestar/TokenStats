@@ -4,6 +4,17 @@ User-facing changes in each TokenStats release. Entries are grouped under
 `New`, `Improved`, `Fixed`, `Pricing`, and `Platform`. The newest version must
 match `package.json`; the test suite and release workflow enforce this.
 
+## [0.1.14] - 2026-12-08
+
+### New
+- A Cache usage section shows the cache hit rate, cache read and write tokens (five-minute and one-hour writes for Claude Code), and the estimated savings compared with no prompt cache.
+- The estimated cost is split by token type: uncached input, cache read, cache write, and output.
+- Each model in the breakdown shows the share of its input read from the cache.
+- Clicking a model pins it: the chart highlights only that model and a small table below it shows its tokens and estimated cost by type, cache hit rate, and cache savings. Click again or press Escape to unpin.
+
+### Improved
+- The token breakdown lists uncached input, cache read, and cache write separately.
+
 ## [0.1.13] - 2026-12-08
 
 ### New

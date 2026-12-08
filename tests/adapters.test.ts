@@ -33,7 +33,12 @@ describe('Claude adapter', () => {
       { model: 'claude-opus-5-5', input_tokens: 15, output_tokens: 3, cached_input_tokens: 2, cache_write_input_tokens: 9, cache_write_one_hour_input_tokens: 8, total_tokens: 18, parser_version: 'claude-jsonl-v4' }
     ])
     const dashboard = db.dashboard('thisMonth', new Date('2026-09-23T12:00:00Z'))
-    expect(dashboard.totals).toMatchObject({ inputTokens: 15, totalTokens: 18 })
+    expect(dashboard.totals).toMatchObject({ inputTokens: 15, cachedInputTokens: 2, cacheWriteInputTokens: 9, cacheWriteOneHourInputTokens: 8, totalTokens: 18 })
+    expect(dashboard.modelTotals[0]).toMatchObject({ cacheWriteOneHourInputTokens: 8 })
+    expect(dashboard.categories).toEqual([
+      { category: 'Input', tokens: 15 }, { category: 'Uncached input', tokens: 4 }, { category: 'Cache read', tokens: 2 },
+      { category: 'Cache write', tokens: 9 }, { category: 'Output', tokens: 3 }, { category: 'Reasoning', tokens: 0 }
+    ])
     expect(dashboard.modelTotals[0].estimatedCost).toMatchObject({ amountUsd: 0.0001454, kind: 'estimated', coverage: 'complete', pricedEvents: 1, totalEvents: 1 })
     expect(JSON.stringify(db.db.prepare('SELECT * FROM usage_events').all())).not.toContain('CONTENT-SENTINEL')
 

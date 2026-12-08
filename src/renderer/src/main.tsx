@@ -14,7 +14,7 @@ import {
   type ChartOptions
 } from 'chart.js'
 import { Bar, Line, Pie } from 'react-chartjs-2'
-import { DEFAULT_REFRESH_SETTINGS, DEFAULT_SOURCE_SETTINGS, DEFAULT_UPDATE_SETTINGS, IDLE_SCAN_STATE, type CostEstimate, type CustomDateRange, type Dashboard, type DashboardPreset, type DashboardPeriod, type DashboardQuery, type RefreshSettings, type ScanState, type SourceSettings, type UpdateSettings, type UpdateState } from '../../shared/contracts'
+import { DEFAULT_REFRESH_SETTINGS, DEFAULT_SOURCE_SETTINGS, DEFAULT_UPDATE_SETTINGS, IDLE_SCAN_STATE, type CostEstimate, type CustomDateRange, type Dashboard, type DashboardUsage, type DashboardPreset, type DashboardPeriod, type DashboardQuery, type RefreshSettings, type ScanState, type SourceSettings, type UpdateSettings, type UpdateState } from '../../shared/contracts'
 import tokenStatsIcon from '../../../assets/icons/64x64.png'
 import { isCustomRange, loadDashboardPreferences, saveDashboardPreferences, type DashboardChartType } from './dashboard-preferences'
 import { exact, scanDate, sourceIndicatorClass, sourceReady, sourceStatusNote } from './format'
@@ -382,8 +382,13 @@ function DashboardView({ data, chartType, setChartType }: { data: Dashboard; cha
     return [...seen.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([, value]) => value)
   }, [modelTotals, data.trend])
   const seriesColors = useMemo(() => new Map(series.map((item, index) => [seriesKey(item.sourceId, item.model), seriesColor(index)])), [series])
-  const [activeModel, setActiveModel] = useState<string | null>(null)
-  useEffect(() => { setActiveModel(null) }, [data])
+  const [hoveredModel, setHoveredModel] = useState<string | null>(null)
+  const [selectedModel, setSelectedModel] = useState<string | null>(null)
+  useEffect(() => {
+    setHoveredModel(null)
+    setSelectedModel((current) => current !== null && modelTotals.some((model) => seriesKey(model.sourceId, model.model) === current) ? current : null)
+  }, [data])
+  const activeModel = selectedModel ?? hoveredModel
   const colorFor = (key: string): string => activeModel === null || activeModel === key ? seriesColors.get(key) ?? mutedChartColor : mutedChartColor
   const lineChartData = useMemo<ChartData<'line'>>(() => ({
     labels: labels.map((item) => item.label),
@@ -441,14 +446,83 @@ function DashboardView({ data, chartType, setChartType }: { data: Dashboard; cha
     <section className="summary" aria-labelledby="period-summary"><div><p className="section-kicker" id="period-summary">Reported total</p><strong>{exact(data.totals.totalTokens)}</strong><span>tokens</span><p className="range-label">{humanRange(data)} <span aria-label="Reported tokens; cached input may be included">· reported tokens · cached input may be included</span></p></div><dl><div><dt>Events</dt><dd>{exact(data.eventCount)}</dd></div><div><dt>Sessions</dt><dd>{exact(data.sessionCount)}</dd></div><div><dt>Active days</dt><dd>{exact(data.activeDayCount)}</dd></div><div className={`summary-cost is-${data.estimatedCost.coverage}`}><dt>Est. API-equivalent cost</dt><dd title={costTitle(data.estimatedCost, data)}>{costText(data.estimatedCost)}</dd><span>{costCoverageText(data.estimatedCost)} · {pricingSourceText(data, data.estimatedCost)}</span></div></dl></section>
     <section className="analytics-grid">
       <article className="chart-panel"><div className="panel-heading"><div><p className="section-kicker">Usage by model</p><h2>Token activity</h2></div><div className="segmented-control chart-toggle" aria-label="Chart type"><button onClick={() => setChartType('line')} aria-pressed={chartType === 'line'}>Line</button><button onClick={() => setChartType('bar')} aria-pressed={chartType === 'bar'}>Bars</button><button onClick={() => setChartType('pie')} aria-pressed={chartType === 'pie'}>Pie</button></div></div><div className={`chart-frame${chartType === 'pie' ? ' pie-chart-frame' : ''}`} role="img" aria-label={`Token activity by model for ${humanRange(data)}. The model breakdown below provides the exact values.`}>{chartType === 'line' ? <Line data={lineChartData} options={lineOptions} /> : chartType === 'bar' ? <Bar data={barChartData} options={barOptions} /> : <Pie data={pieChartData} options={pieOptions} />}</div></article>
-      <ModelBreakdown data={data} models={modelTotals} total={tokens(data.totals.totalTokens)} colors={seriesColors} activeModel={activeModel} onModelHover={setActiveModel} />
+      <ModelBreakdown data={data} models={modelTotals} total={tokens(data.totals.totalTokens)} colors={seriesColors} activeModel={activeModel} selectedModel={selectedModel} onModelHover={setHoveredModel} onModelSelect={(key) => setSelectedModel((current) => key === null || current === key ? null : key)} />
     </section>
-    <section className="token-breakdown" aria-labelledby="token-breakdown"><div><p className="section-kicker">Reported fields</p><h2 id="token-breakdown">Token breakdown</h2></div><div className="category-list">{data.categories.map((category) => <div key={category.category}><span>{category.category}</span><strong title={`${exact(category.tokens)} tokens`}>{exact(category.tokens)}</strong></div>)}</div><p>Categories may overlap. The period total uses the reported total.</p></section>
+    <CacheInsights data={data} />
+    <section className="token-breakdown" aria-labelledby="token-breakdown"><div><p className="section-kicker">Reported fields</p><h2 id="token-breakdown">Token breakdown</h2></div><div className="category-list">{data.categories.map((category) => <div key={category.category}><span>{category.category}</span><strong title={`${exact(category.tokens)} tokens`}>{exact(category.tokens)}</strong></div>)}</div><p>Input includes cache reads and writes. The period total uses the reported total.</p></section>
   </>
 }
 
-function ModelBreakdown({ data, models, total, colors, activeModel, onModelHover }: { data: Dashboard; models: Dashboard['modelTotals']; total: number; colors: Map<string, string>; activeModel: string | null; onModelHover: (key: string | null) => void }): React.JSX.Element {
-  return <article className="model-panel"><div className="panel-heading"><div><p className="section-kicker">Model breakdown</p><h2>Where tokens went</h2></div></div><div className="model-list">{models.map((model) => { const key = seriesKey(model.sourceId, model.model); const value = tokens(model.totalTokens); const share = total > 0 ? (value / total) * 100 : 0; const unknown = model.model === 'Unknown'; return <div className={`model-row${activeModel === key ? ' is-active' : ''}`} key={`${model.model}-${model.sourceId}`} role="button" tabIndex={0} aria-pressed={activeModel === key} onMouseEnter={() => onModelHover(key)} onMouseLeave={() => onModelHover(null)} onFocus={() => onModelHover(key)} onBlur={() => onModelHover(null)} onKeyDown={(event) => { if (event.key === 'Escape') onModelHover(null) }}><span className="model-dot" style={{ backgroundColor: colors.get(key) }} aria-hidden="true" /><div className="model-name"><strong title={unknown ? unknownModelNote : undefined}>{seriesLabel(data, model.sourceId, model.model)}</strong><span>{exact(model.eventCount)} {model.eventCount === 1 ? 'event' : 'events'} · {share.toFixed(1)}%</span>{unknown && <small>Model identifier missing in source log</small>}</div><div className="model-value"><strong title={`${exact(value)} tokens`}>{exact(value)}</strong><span>{compact(value)} tokens</span><span className={`model-cost is-${model.estimatedCost.coverage}`} title={unknown ? unknownModelNote : costTitle(model.estimatedCost, data)}>{costText(model.estimatedCost)}</span></div></div> })}</div></article>
+const cacheHitRate = (usage: Pick<DashboardUsage, 'inputTokens' | 'cachedInputTokens'>): number | null => tokens(usage.inputTokens) > 0 ? tokens(usage.cachedInputTokens) / tokens(usage.inputTokens) : null
+const percent = (value: number | null): string => value === null ? '—' : `${(value * 100).toFixed(1)}%`
+
+function CacheInsights({ data }: { data: Dashboard }): React.JSX.Element | null {
+  const read = tokens(data.totals.cachedInputTokens)
+  const write = tokens(data.totals.cacheWriteInputTokens)
+  const writeOneHour = Math.min(tokens(data.totals.cacheWriteOneHourInputTokens), write)
+  if (read === 0 && write === 0) return null
+  const components = data.estimatedCost.components
+  const costParts = components === null ? [] : [
+    { key: 'uncached', label: 'Uncached input', usd: components.uncachedInputUsd },
+    { key: 'read', label: 'Cache read', usd: components.cacheReadUsd },
+    { key: 'write', label: 'Cache write · 5m', usd: components.cacheWriteUsd },
+    { key: 'write-1h', label: 'Cache write · 1h', usd: components.cacheWriteOneHourUsd },
+    { key: 'output', label: 'Output', usd: components.outputUsd }
+  ].filter((part) => part.usd > 0)
+  const costTotal = costParts.reduce((sum, part) => sum + part.usd, 0)
+  const estimateNote = data.estimatedCost.coverage === 'partial' ? ` · ${costCoverageText(data.estimatedCost)}` : ''
+  return <section className="cache-insights" aria-labelledby="cache-insights"><div><p className="section-kicker">Prompt cache</p><h2 id="cache-insights">Cache usage</h2></div>
+    <dl className="cache-stats">
+      <div><dt>Cache hit rate</dt><dd>{percent(cacheHitRate(data.totals))}</dd><span>of input read from cache</span></div>
+      <div><dt>Cache read</dt><dd title={`${exact(read)} tokens`}>{compact(read)}</dd><span>{exact(read)} tokens</span></div>
+      <div><dt>Cache write</dt><dd title={`${exact(write)} tokens`}>{compact(write)}</dd><span>{writeOneHour > 0 ? `${compact(write - writeOneHour)} 5m · ${compact(writeOneHour)} 1h` : `${exact(write)} tokens`}</span></div>
+      <div className="cache-savings"><dt>Est. cache savings</dt><dd title="Estimated difference between pricing cache reads and writes at the plain input rate and their cache rates. API-equivalent estimate, not a bill.">{components === null ? 'No reliable estimate' : usdNumber.format(components.cacheSavingsUsd)}</dd><span>vs. no prompt cache{estimateNote}</span></div>
+    </dl>
+    {costTotal > 0 && <div className="cost-split"><p className="section-kicker">Est. cost by token type</p><div className="cost-split-bar" role="img" aria-label={costParts.map((part) => `${part.label} ${usdNumber.format(part.usd)}`).join(', ')}>{costParts.map((part) => <span key={part.key} className={`is-${part.key}`} style={{ width: `${(part.usd / costTotal) * 100}%` }} title={`${part.label}: ${usdNumber.format(part.usd)}`} />)}</div><ul className="cost-split-legend">{costParts.map((part) => <li key={part.key}><span className={`cost-swatch is-${part.key}`} aria-hidden="true" />{part.label}<strong>{usdNumber.format(part.usd)}</strong><small>{((part.usd / costTotal) * 100).toFixed(1)}%</small></li>)}</ul></div>}
+  </section>
+}
+
+const pricingNote = (model: Dashboard['modelTotals'][number]): string | null => {
+  const estimate = model.estimatedCost
+  if (estimate.coverage === 'complete') return null
+  if (model.model === 'Unknown') return 'No model ID in the source log, so no price applies.'
+  if (estimate.coverage === 'partial') return `Only ${exact(estimate.pricedEvents)} of ${exact(estimate.totalEvents)} events could be priced.`
+  return pricingSnapshotIds(estimate).length > 0 ? 'Token data is incomplete, so no price was calculated.' : 'This model has no price in the pricing catalog.'
+}
+
+function ModelDetails({ id, data, model }: { id: string; data: Dashboard; model: Dashboard['modelTotals'][number] }): React.JSX.Element {
+  const input = tokens(model.inputTokens)
+  const read = tokens(model.cachedInputTokens)
+  const write = tokens(model.cacheWriteInputTokens)
+  const writeOneHour = Math.min(tokens(model.cacheWriteOneHourInputTokens), write)
+  const components = model.estimatedCost.components
+  const usd = (value: number | undefined): string => value === undefined ? '—' : usdNumber.format(value)
+  const rows = [
+    { label: 'Uncached input', tokens: Math.max(0, input - read - write), cost: components?.uncachedInputUsd },
+    { label: 'Cache read', tokens: read, cost: components?.cacheReadUsd },
+    { label: writeOneHour > 0 ? 'Cache write · 5m' : 'Cache write', tokens: write - writeOneHour, cost: components?.cacheWriteUsd },
+    ...(writeOneHour > 0 ? [{ label: 'Cache write · 1h', tokens: writeOneHour, cost: components?.cacheWriteOneHourUsd }] : []),
+    { label: tokens(model.reasoningOutputTokens) > 0 ? `Output (${compact(model.reasoningOutputTokens)} reasoning)` : 'Output', tokens: tokens(model.outputTokens), cost: components?.outputUsd }
+  ]
+  return <div className="model-details" id={id} role="region" aria-label={`${seriesLabel(data, model.sourceId, model.model)} details`}>
+    <table>
+      <thead><tr><th scope="col">Type</th><th scope="col">Tokens</th><th scope="col">Est. cost</th></tr></thead>
+      <tbody>{rows.map((row) => <tr key={row.label}><th scope="row">{row.label}</th><td>{exact(row.tokens)}</td><td>{usd(row.cost)}</td></tr>)}</tbody>
+      <tfoot><tr><th scope="row">Total</th><td>{exact(tokens(model.totalTokens))}</td><td>{costText(model.estimatedCost)}</td></tr></tfoot>
+    </table>
+    <dl><div><dt>Cache hit rate</dt><dd>{percent(cacheHitRate(model))}</dd></div><div><dt>Est. cache savings</dt><dd className="is-savings">{usd(components?.cacheSavingsUsd)}</dd></div></dl>
+    {pricingNote(model) !== null && <p>{pricingNote(model)}</p>}
+  </div>
+}
+
+function ModelBreakdown({ data, models, total, colors, activeModel, selectedModel, onModelHover, onModelSelect }: { data: Dashboard; models: Dashboard['modelTotals']; total: number; colors: Map<string, string>; activeModel: string | null; selectedModel: string | null; onModelHover: (key: string | null) => void; onModelSelect: (key: string | null) => void }): React.JSX.Element {
+  return <article className="model-panel"><div className="panel-heading"><div><p className="section-kicker">Model breakdown · click a model to pin it</p><h2>Where tokens went</h2></div></div><div className="model-list">{models.map((model, index) => {
+    const key = seriesKey(model.sourceId, model.model); const value = tokens(model.totalTokens); const share = total > 0 ? (value / total) * 100 : 0; const unknown = model.model === 'Unknown'; const selected = selectedModel === key; const detailsId = `model-details-${index}`
+    return <React.Fragment key={`${model.model}-${model.sourceId}`}>
+      <div className={`model-row${activeModel === key ? ' is-active' : ''}${selected ? ' is-selected' : ''}`} role="button" tabIndex={0} aria-pressed={selected} aria-expanded={selected} aria-controls={selected ? detailsId : undefined} title={selected ? 'Click to unpin' : 'Click to pin this model and show details'} onClick={() => onModelSelect(key)} onMouseEnter={() => onModelHover(key)} onMouseLeave={() => onModelHover(null)} onFocus={() => onModelHover(key)} onBlur={() => onModelHover(null)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onModelSelect(key) } else if (event.key === 'Escape') { onModelHover(null); onModelSelect(null) } }}><span className="model-dot" style={{ backgroundColor: colors.get(key) }} aria-hidden="true" /><div className="model-name"><strong title={unknown ? unknownModelNote : undefined}>{seriesLabel(data, model.sourceId, model.model)}</strong><span>{exact(model.eventCount)} {model.eventCount === 1 ? 'event' : 'events'} · {share.toFixed(1)}%{cacheHitRate(model) !== null && <> · <span className="model-cache" title="Share of input tokens read from the prompt cache">{percent(cacheHitRate(model))} cached</span></>}</span>{unknown && <small>Model identifier missing in source log</small>}</div><div className="model-value"><strong title={`${exact(value)} tokens`}>{exact(value)}</strong><span>{compact(value)} tokens</span><span className={`model-cost is-${model.estimatedCost.coverage}`} title={unknown ? unknownModelNote : costTitle(model.estimatedCost, data)}>{costText(model.estimatedCost)}</span></div></div>
+      {selected && <ModelDetails id={detailsId} data={data} model={model} />}
+    </React.Fragment>
+  })}</div></article>
 }
 
 function SourceFooter({ sources, excludedSourceIds, onToggle }: { sources: Dashboard['sources']; excludedSourceIds: string[]; onToggle: (sourceId: string) => Promise<void> }): React.JSX.Element | null {
