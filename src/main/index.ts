@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Tray } from 'electron'
 import { join } from 'node:path'
-import { DEFAULT_REFRESH_SETTINGS, DEFAULT_UPDATE_SETTINGS, IDLE_SCAN_STATE, type CostEstimate, type RefreshSettings, type ResetDatabaseResult, type ScanReason, type ScanResult, type ScanState, type UpdateState } from '../shared/contracts'
+import { DEFAULT_REFRESH_SETTINGS, DEFAULT_SOURCE_SETTINGS, DEFAULT_UPDATE_SETTINGS, IDLE_SCAN_STATE, type CostEstimate, type RefreshSettings, type ResetDatabaseResult, type ScanReason, type ScanResult, type ScanState, type SourceSettings, type UpdateState } from '../shared/contracts'
 import { TokenDatabase, type TraySummary } from './database'
 import { backupAndClearDatabase } from './database-reset'
 import { syncAppImageDesktopEntry } from './appimage-launcher'
@@ -8,6 +8,7 @@ import { providerMigrations, sourceDefinitions } from './providers/registry'
 import { scanInWorker } from './scan-runner'
 import { loadRefreshSettings, parseRefreshSettings, saveRefreshSettings } from './refresh-settings'
 import { RefreshScheduler } from './refresh-scheduler'
+import { loadSourceSettings, parseSourceSettings, saveSourceSettings } from './source-settings'
 import { loadUpdateSettings, parseUpdateSettings, saveUpdateSettings } from './update-settings'
 import { createUpdateController, initialUpdateState, isLinuxAppImageUpdateSupported, type UpdateController } from './updater'
 export { sourceRoot } from './providers/discovery'
@@ -23,6 +24,7 @@ let updateController: UpdateController | undefined
 let updateSettings = DEFAULT_UPDATE_SETTINGS
 let refreshScheduler: RefreshScheduler | undefined
 let refreshSettings: RefreshSettings = DEFAULT_REFRESH_SETTINGS
+let sourceSettings: SourceSettings = DEFAULT_SOURCE_SETTINGS
 let scanState: ScanState = IDLE_SCAN_STATE
 let startupScanStarted = false
 let isQuitting = false
@@ -122,7 +124,7 @@ function updateTrayTooltip(): void {
   if (!tray) return
   let summary: TraySummary | undefined
   try {
-    summary = database?.traySummary()
+    summary = database?.traySummary(new Date(), sourceSettings)
   } catch {
     summary = undefined
   }
@@ -317,6 +319,8 @@ app.whenReady().then(() => {
   syncAppImageLauncher(process.env.APPIMAGE)
   updateSettings = loadUpdateSettings(userDataPath)
   refreshSettings = loadRefreshSettings(userDataPath)
+  const knownSourceIds = sourceDefinitions.map((source) => source.sourceId)
+  sourceSettings = loadSourceSettings(userDataPath, knownSourceIds)
   scanState = { status: 'scanning', reason: 'startup' }
   databaseFile = join(userDataPath, 'tokenstats.sqlite')
   database = new TokenDatabase(
@@ -325,7 +329,7 @@ app.whenReady().then(() => {
     providerMigrations
   )
 
-  ipcMain.handle('tokenstats:getDashboard', (_event, period: unknown) => database?.dashboard(period))
+  ipcMain.handle('tokenstats:getDashboard', (_event, period: unknown) => database?.dashboard(period, new Date(), sourceSettings))
   ipcMain.handle('tokenstats:getVersion', () => app.getVersion())
   ipcMain.handle('tokenstats:scanAll', () => runAllScan('manual'))
   ipcMain.handle('tokenstats:rendererReady', startStartupScan)
@@ -338,6 +342,15 @@ app.whenReady().then(() => {
     refreshSettings = nextSettings
     if (startupScanStarted) refreshScheduler?.setSettings(nextSettings)
     return { ...refreshSettings }
+  })
+  ipcMain.handle('tokenstats:getSourceSettings', () => structuredClone(sourceSettings))
+  ipcMain.handle('tokenstats:setSourceSettings', (_event, value: unknown) => {
+    const nextSettings = parseSourceSettings(value, knownSourceIds)
+    if (!nextSettings) return structuredClone(sourceSettings)
+    saveSourceSettings(userDataPath, nextSettings)
+    sourceSettings = nextSettings
+    updateTrayTooltip()
+    return structuredClone(sourceSettings)
   })
   ipcMain.handle('tokenstats:resetDatabase', resetDatabase)
   ipcMain.handle('tokenstats:getUpdateState', () => updateController?.getState() ?? initialUpdateState)

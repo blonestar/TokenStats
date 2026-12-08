@@ -236,6 +236,25 @@ describe('window and tray lifecycle', () => {
     expect(tray.setToolTip).toHaveBeenLastCalledWith('TokenStats\nToday: 3,000,000 tokens · est. $1.25\nThis month: 3,000,000 tokens · est. $1.25')
   })
 
+  it('persists source settings and applies them to the dashboard and tray tooltip', async () => {
+    const setSourceSettings = mocks.handlers.get('tokenstats:setSourceSettings') as unknown as (event: unknown, value: unknown) => unknown
+    const getSourceSettings = mocks.handlers.get('tokenstats:getSourceSettings') as unknown as () => unknown
+    const getDashboard = mocks.handlers.get('tokenstats:getDashboard') as unknown as (event: unknown, period: unknown) => { totals: { totalTokens: number }; sources: Array<{ sourceId: string; visible: boolean; included: boolean }> }
+
+    expect(setSourceSettings(undefined, { hiddenSourceIds: 'copilot-current-user' })).toEqual({ hiddenSourceIds: [], excludedSourceIds: [] })
+    expect(setSourceSettings(undefined, { hiddenSourceIds: [], excludedSourceIds: ['copilot-current-user', 'not-a-source'] })).toEqual({ hiddenSourceIds: [], excludedSourceIds: ['copilot-current-user'] })
+    expect(getSourceSettings()).toEqual({ hiddenSourceIds: [], excludedSourceIds: ['copilot-current-user'] })
+    expect(JSON.parse(readFileSync(join(directory, 'source-settings.json'), 'utf8'))).toEqual({ hiddenSourceIds: [], excludedSourceIds: ['copilot-current-user'] })
+    const dashboard = getDashboard(undefined, 'today')
+    expect(dashboard.totals.totalTokens).toBe(0)
+    expect(dashboard.sources.find((source) => source.sourceId === 'copilot-current-user')).toMatchObject({ visible: true, included: false })
+    expect(tray.setToolTip).toHaveBeenLastCalledWith('TokenStats')
+
+    setSourceSettings(undefined, { hiddenSourceIds: [], excludedSourceIds: [] })
+    expect(getDashboard(undefined, 'today').totals.totalTokens).toBe(3000000)
+    expect(tray.setToolTip).toHaveBeenLastCalledWith('TokenStats\nToday: 3,000,000 tokens · est. $1.25\nThis month: 3,000,000 tokens · est. $1.25')
+  })
+
   it('exits only through the explicit tray Exit action', async () => {
     const exitItem = tray.contextMenu?.template[2]
     expect(exitItem?.label).toBe('Exit TokenStats')

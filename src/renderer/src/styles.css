@@ -98,6 +98,12 @@ button { font: inherit; }
 .source-status strong { color: #e3ebf5; font-size: 12px; }
 .source-status > span { display: block; margin-top: 4px; line-height: 1.3; }
 .source-status small { display: block; margin-top: 5px; color: #aebdce; font-size: 10px; line-height: 1.35; }
+.source-status[role=button] { cursor: pointer; transition: border-color .15s, opacity .15s, filter .15s; }
+.source-status[role=button]:hover { border-color: #3b5874; }
+.source-status[role=button]:focus-visible { outline: 2px solid #68aef1; outline-offset: 2px; }
+.source-status.is-excluded { opacity: .45; filter: grayscale(1); border-style: dashed; }
+.source-status.is-excluded:hover { opacity: .7; }
+.source-preferences { display: grid; gap: 6px; margin-top: 8px; }
 .warnings { display: grid; gap: 2px; margin-top: 5px; color: #e8c18a; line-height: 1.3; }
 .loading, .initial-loading { display: grid; min-height: 100vh; place-items: center; color: #c7d5e5; }
 .initial-loading { background: radial-gradient(circle at 50% 35%, #17283c 0, #0a1019 58%); }
