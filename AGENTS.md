@@ -137,15 +137,19 @@
   $0.10/MTok for Claude Code and Copilot. The 2026-11-25 snapshots add
   `gpt-6.2-astra` and `gpt-6.2-sol` for Codex, and GPT-6.2 Astra/Sol, Gemini 4
   Hydrogen/Neon, and promotional MAI Code 2/MAI Code 2 Flash (until
-  2027-05-17) for Copilot; Claude prices were rechecked with no changes. Runtime
+  2027-05-17) for Copilot; Claude prices were rechecked with no changes. The
+  2026-12-08 snapshots record the ended promotions with `effectiveFrom`
+  2026-12-01: standard GPT-5.6 Sol rates for Codex and $4/$0.20/$20 Gemini 4
+  Argon/Carbon rates for Copilot; Claude prices were again unchanged. Runtime
   estimates select the latest reviewed snapshot for the exact source/model
-  pair, so a routed model price does not replace other Claude prices. The
-  GitHub Copilot
-  base provider-reference snapshot is dated 2026-09-08 (rechecked 2026-11-25
+  pair whose `effectiveFrom` is not later than the event's UTC date, so a
+  routed model price does not replace other Claude prices and a price change
+  does not reprice earlier usage. The GitHub Copilot
+  base provider-reference snapshot is dated 2026-09-08 (rechecked 2026-12-08
   with no rate changes) and is extended only by the 2026-09-30, 2026-11-12,
-  and 2026-11-25 additions. The Gemini 4 promotional Copilot rates end on
-  2026-12-01 and the Codex GPT-5.6 Sol promotion on 2026-11-30; both need a
-  follow-up snapshot after those dates.
+  2026-11-25, and 2026-12-08 additions. The Copilot Gemini 3.8 Flash promotion
+  ends after 2026-12-31 and needs a follow-up snapshot with `effectiveFrom`
+  once GitHub lists the standard rate.
   Older snapshots remain immutable for historical provenance. The dashboard calculates and labels query-time
   API-equivalent estimates for complete Codex, Claude Code, and Copilot token
   snapshots with snapshot/date and coverage metadata; incomplete subscription

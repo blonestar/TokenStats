@@ -4,7 +4,7 @@ Audience: maintainers, adapter authors, and contributors implementing cost estim
 
 Source of truth: `../pricing/api-pricing.json` for reviewed price snapshots and `../pricing/api-pricing.schema.json` for format version 1
 
-Last reviewed: 2026-11-25
+Last reviewed: 2026-12-08
 
 # API pricing catalog
 
@@ -16,8 +16,8 @@ per-token reference rates. Later snapshots can add additional provider or
 plan-specific rates without changing the version 1 structure.
 
 Historical snapshots remain in the catalog so previously reviewed rates are not
-rewritten; the latest snapshot matching each exact source and model is selected
-for new estimates.
+rewritten; each event is priced with the latest snapshot that matches its exact
+source and model and is already effective on the event's date.
 
 The Electron main process bundles and reads the catalog for Codex, Claude Code,
 and GitHub Copilot dashboard estimates. The current slice calculates a
@@ -38,7 +38,8 @@ data remain unpriced until a complete shutdown snapshot is persisted.
   pricing matches this field exactly; a new provider remains `unknown` until a
   reviewed snapshot explicitly maps it.
 - When multiple snapshots map one source, query-time estimates first require an
-  exact `matchIds` entry for the event's model, then select the snapshot with
+  exact `matchIds` entry for the event's model, then exclude snapshots whose
+  `effectiveFrom` is later than the event's UTC date, then select the snapshot with
   the greatest `verifiedAt`, greatest `effectiveFrom`, and lexicographically
   greatest `id` as deterministic tie-breakers. A newer snapshot for one model
   therefore does not hide another model's reviewed price. This is a
@@ -47,6 +48,9 @@ data remain unpriced until a complete shutdown snapshot is persisted.
   effective date when the provider publishes one, ISO currency, billing mode,
   unit, and official sources. `effectiveFrom: null` means the official source
   did not establish an effective date; it does not mean “effective forever.”
+  Such a snapshot applies to events of any date. Set `effectiveFrom` when a
+  provider changes a price on a known date, such as the end of a promotion, so
+  usage before that date keeps the earlier price.
 - `modelId` is the canonical display identifier. `matchIds` contains the exact
   identifiers that a source adapter may emit. Matching is exact and
   case-sensitive; guessed or fuzzy matches are not allowed.
@@ -96,7 +100,8 @@ GPT-5.3-Codex. GPT-6 Sol and Luna use separate rates above 272,000 input
 tokens. GPT-5.6 Sol is recorded at the current promotional Standard API rate,
 noted by OpenAI as available at least through 2026-11-21. On 2026-11-25
 OpenAI listed the promotion as ending on 2026-11-30 without a published
-post-promotion rate, so a later snapshot is required once that date passes.
+post-promotion rate. The 2026-12-08 snapshot below prices usage from
+2026-12-01.
 
 ## Current Anthropic/Claude Code snapshot
 
@@ -196,7 +201,7 @@ and `gemini-4-carbon` at $2/$0.10/$10 (input/cached/output) and corrects
 `claude-sonnet-5.5` cached input to $0.10/MTok. The Gemini 4 rates are
 promotional until 2026-12-01. GitHub lists Gemini 4 Carbon at
 $4/$0.20/$20 from that date and gives no post-promotion rate for Gemini 4
-Argon, so a later snapshot is required once that date passes. Models that
+Argon. The 2026-12-08 snapshot below prices both models from 2026-12-01. Models that
 GitHub no longer lists stay in the older snapshots for historical estimates.
 
 ## 2026-11-25 additions
@@ -229,9 +234,31 @@ The `github-copilot-2026-11-25` snapshot adds `gpt-6.2-astra` and
 GitHub publishes display names only. The Copilot `matchIds` follow the
 lowercase, hyphenated form of the existing Copilot entries and must be
 confirmed against observed Copilot logs. The Gemini 4 Argon/Carbon promotion
-still ends on 2026-12-01. Runtime selection does not compare `effectiveFrom`
-with event dates, so the post-promotion Carbon rate is not recorded before that
-date; adding it now would reprice earlier usage.
+still ended on 2026-12-01 and was recorded by the 2026-12-08 snapshots.
+
+## Promotion end and recheck (2026-12-08)
+
+The 2026-12-08 review rechecked the Anthropic, OpenAI, and GitHub Copilot
+pages. Every Claude rate matches the catalog, so no Anthropic snapshot was
+added. Two promotions ended, and both new snapshots set `effectiveFrom` to
+2026-12-01, so earlier usage keeps the promotional rates:
+
+- `openai-codex-2026-12-08` prices `gpt-5.6-sol` at the standard rate shown on
+  the [official OpenAI pricing page](https://developers.openai.com/api/docs/pricing)
+  and the [GPT-5.6 Sol model page](https://developers.openai.com/api/docs/models/gpt-5.6-sol):
+  $5/$0.50/$6.25/$30 (input/cached/30-minute cache write/output per MTok)
+  through 272,000 input tokens and $10/$1/$12.50/$45 above that. OpenAI no
+  longer lists a promotion for this model.
+- `github-copilot-2026-12-08` prices `gemini-4-argon` and `gemini-4-carbon` at
+  $4/$0.20/$20 (input/cached/output per MTok) from the
+  [official GitHub Copilot models and pricing page](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing).
+
+Every other rate the three pages list matches the catalog. Copilot still lists
+GPT-5.6 Sol at $4/$0.40/$5/$20, so the Copilot estimate for that model is
+unchanged. The Gemini 3.8 Flash promotion runs through 2026-12-31 and the
+MAI Code 2 / MAI Code 2 Flash promotions until 2027-05-17. OpenAI now also
+lists a 12-hour cache-write rate; like earlier snapshots, the catalog records
+only the 30-minute rate.
 
 ## OpenAI model identifier reported by Claude Code
 
@@ -246,11 +273,12 @@ proxy, subscription, or account handled billing.
 ## Current GitHub Copilot snapshot
 
 The `github-copilot-2026-09-08` snapshot was checked again on 2026-09-23,
-2026-11-12, and 2026-11-25 against the
+2026-11-12, 2026-11-25, and 2026-12-08 against the
 [official GitHub Copilot models and pricing page](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing).
 The prices of every model the page still lists match this snapshot, which stores the OpenAI,
 Anthropic, Google, Microsoft, xAI, and Moonshot tables shown there, including
 GPT-6 Astra, Gemini 3.7/3.8 Flash, MAI-Code-1.1-Flash, Grok 4.6, and Claude
 Fable 5.1 entries. GitHub's Gemini 3.6/3.7/3.8 Flash promotional rate is
-recorded through 2026-12-31. Copilot code completions and next-edit suggestions
+recorded through 2026-12-31, after which a follow-up snapshot is required.
+Copilot code completions and next-edit suggestions
 are excluded because GitHub documents a separate counting mechanism for them.
