@@ -19,7 +19,7 @@ credentials, and raw logs are not stored.
 ## Current features
 
 - Codex, Claude Code, and GitHub Copilot usage import.
-- Optional GitHub Copilot OTel support.
+- Complete GitHub Copilot CLI usage, including active sessions, with no setup; optional OTel support.
 - Dashboard with time periods, custom date ranges, and Line/Bar/Pie charts.
 - Usage breakdown by source and model, with session counts and per-model
   cache hit rates; click a model to pin it and see its tokens and estimated
@@ -66,7 +66,7 @@ pnpm dev
 pnpm test
 pnpm typecheck
 pnpm build
-pnpm release:check-version --stable-only -- v0.1.15
+pnpm release:check-version --stable-only -- v0.1.16
 pnpm package:linux
 pnpm package:linux:rpm
 # Run on a Windows runner for the NSIS installer:
@@ -79,7 +79,7 @@ click-to-update flow. On Fedora, the RPM build creates a normal
 system-installable package:
 
 ```bash
-sudo dnf install ./dist/TokenStats-0.1.15-linux-x86_64.rpm
+sudo dnf install ./dist/TokenStats-0.1.16-linux-x86_64.rpm
 ```
 
 After installation, TokenStats appears in the desktop application menu under

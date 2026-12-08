@@ -188,8 +188,15 @@ contract/integration tests, and add a reviewed pricing snapshot/source mapping
 if cost estimates are supported.
 
 The implemented Copilot adapter reads current-user `session-state/events.jsonl`
-records and, when the user has enabled the CLI file exporter, a separate OTel
-JSONL file. It accepts only complete `chat` spans with bounded model, session,
+records, allowlisted numeric columns of the CLI's `session-store.db`
+`assistant_usage_events` table, and, when the user has enabled the CLI file
+exporter, a separate OTel JSONL file. For each session it selects exactly one
+view: per-request `session.usage_record` events (CLI 1.0.101 and later),
+per-request store rows, or the latest cumulative `session.shutdown` or
+token-bearing `session.usage_checkpoint` snapshot plus any output-only
+`assistant.message` tokens written after it. The view covering the most input
+and output tokens wins; ties keep the more granular view. See
+[copilot-usage.md](copilot-usage.md). The OTel file It accepts only complete `chat` spans with bounded model, session,
 turn, timestamp, and token metadata. The ingestion layer keeps the OTel cursor
 and non-content file metadata separate, switches away from matching session-state
 fallback events only after aggregate token equality, retains both provenance
@@ -226,11 +233,10 @@ fields, and persists opaque file IDs rather than content or project/file paths.
 It normalizes Anthropic's uncached input, cache-read, and cache-write counts
 to the inclusive input total, and stores the one-hour cache-write count as
 non-content metadata when the source provides a consistent TTL breakdown.
-Copilot imports active CLI `assistant.message` output-token
-snapshots, then uses the latest persisted `session.shutdown` cumulative
-snapshot for each session/model and replaces the previous snapshot. Active
-snapshots leave input/cache fields unknown until shutdown; missing roots are
-normal. Fixtures cover the adapter formats; platform support and macOS
+Copilot selects per-request usage records, session-store rows, or the latest
+cumulative snapshot per session as described above. Only sessions from CLI
+versions before 1.0.101 without store rows or a snapshot leave input/cache
+fields unknown; missing roots are normal. Fixtures cover the adapter formats; platform support and macOS
 validation still require their own runtime evidence. OpenCode remains a later
 candidate.
 

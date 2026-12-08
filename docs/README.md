@@ -16,9 +16,10 @@ USD costs for Codex and complete Copilot snapshots with pricing date/coverage
 metadata. The packaged Fedora
 AppImage and multi-source scan have local runtime evidence: Codex usage was
 imported, the current Claude root was found but yielded no usage events, and
-the current Copilot CLI session-state root was found with active
-output-token records. The implemented Copilot adapter also supports the
-opt-in CLI OTel JSONL file and keeps session-state as a fallback. A controlled
+the current Copilot CLI session-state root was found. The Copilot adapter
+reads complete per-request usage from CLI session-state events and the CLI
+session store without user setup ([copilot-usage.md](copilot-usage.md)), and
+also supports the optional CLI OTel JSONL file. A controlled
 live OTel smoke run passed on the current Fedora host; this remains
 runtime-surface-specific; most
 behavior described by these documents remains proposed rather than implemented.

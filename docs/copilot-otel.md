@@ -4,7 +4,7 @@ Status: Implemented adapter, fixture coverage, and a controlled live CLI smoke c
 
 Audience: TokenStats users and contributors validating local Copilot usage collection
 
-TokenStats can read the GitHub Copilot CLI's optional OpenTelemetry file export. This is the source that can expose input, output, cache, and reasoning token metadata while a CLI session is still active.
+TokenStats can read the GitHub Copilot CLI's optional OpenTelemetry file export. It is not required: since Copilot CLI 1.0.101, session-state events already carry complete per-request usage while a session is active (see [copilot-usage.md](copilot-usage.md)). The exporter remains useful only as an additional source.
 
 ## Enable the local exporter
 

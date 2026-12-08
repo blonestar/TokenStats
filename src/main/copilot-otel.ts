@@ -5,7 +5,7 @@ import type { IngestionStore, UsageEvent } from './ingestion/contracts'
 
 export const OTEL_RELATIVE_FILE = 'otel/tokenstats.jsonl'
 const SOURCE_ID = 'copilot-current-user'
-const PARSER_VERSION = 'copilot-events-v3-otel'
+const PARSER_VERSION = 'copilot-events-v4'
 const MAX_WARNINGS = 20
 type Json = Record<string, unknown>
 export type OTelScanResult = { files: number; events: number; warnings: Warning[]; status: SourceStatus; completeSpans: number; fallbackRemoved: number }
