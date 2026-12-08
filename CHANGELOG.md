@@ -1,0 +1,121 @@
+# Changelog
+
+User-facing changes in each TokenStats release. Entries are grouped under
+`New`, `Improved`, `Fixed`, `Pricing`, and `Platform`. The newest version must
+match `package.json`; the test suite and release workflow enforce this.
+
+## [0.1.13] - 2026-12-08
+
+### New
+- Settings use a full-width layout with sidebar sections for Harnesses, Data refresh, Updates, Data & reset, Changelog, and About.
+- The Harnesses table shows each source's status and last scan, with switches for dashboard visibility and statistics.
+- The in-app changelog lists the changes in each version, with the installed version expanded.
+- The About section links to the GitHub repository.
+
+### Improved
+- The Updates section shows one primary action and nests dependent options under automatic update checks.
+- The reset section explains the backup, clear, and re-import steps.
+
+### Fixed
+- Errors while saving update settings are shown again.
+- A failed harness settings save restores the previous switch state.
+- The harness table stays inside the settings card at medium window widths and with UI zoom.
+- Disabled buttons no longer show a busy cursor.
+
+## [0.1.12] - 2026-12-08
+
+### New
+- Click a source card on the dashboard to include or exclude that harness from statistics.
+- Hide harnesses from the dashboard in Settings; hidden harnesses are also left out of statistics and the tray summary.
+
+## [0.1.11] - 2026-12-08
+
+### Pricing
+- Ended promotions now use standard rates from 2026-12-01: GPT-5.6 Sol for Codex and Gemini 4 Argon/Carbon for Copilot.
+
+## [0.1.10] - 2026-11-25
+
+### Fixed
+- The dashboard stays responsive while sources are scanned; scans run in the background with a small progress bubble.
+
+### Platform
+- The release gate can read the draft release before publishing.
+
+## [0.1.9] - 2026-11-25
+
+### Pricing
+- Added Claude Fable 5.2, Mythos 5.2, and tiered Haiku 5.5 prices for Claude Code.
+- Added GPT-6.1 Terra, GPT-6.2 Astra, and GPT-6.2 Sol prices for Codex.
+- Added GPT-6.1 Terra, GPT-6.2 Astra/Sol, Haiku 5.5, Fable 5.2, Gemini 4, and MAI Code 2 reference prices for Copilot.
+- Corrected the Claude Sonnet 5.5 cache-hit rate.
+
+### Platform
+- Stable releases require the macOS arm64 build.
+- Refreshed dependencies.
+
+## [0.1.8] - 2026-09-30
+
+### Pricing
+- Added GPT-6.1 Sol for Codex.
+- Added GPT-6.1 Sol, GPT-6 Sol/Luna, Claude Sonnet 5.5/Opus 5.5, and Grok 4.7 reference prices for Copilot.
+
+## [0.1.7] - 2026-09-29
+
+### Fixed
+- Usage of `gpt-5.6-luna` reported by Claude Code is now priced.
+
+### Pricing
+- Added Claude Sonnet 5.5 with five-minute and one-hour cache-write rates.
+
+## [0.1.6] - 2026-09-23
+
+### Fixed
+- Claude Code cache reads and writes, including one-hour cache writes, are priced correctly.
+
+### Pricing
+- Added GPT-6 Astra/Sol/Luna for Codex and current Claude API prices for Claude Code.
+
+## [0.1.5] - 2026-09-15
+
+### Platform
+- Releases include a Windows x64 installer.
+
+## [0.1.4] - 2026-09-14
+
+### Fixed
+- Desktop launchers keep working after the AppImage updates itself.
+
+## [0.1.3] - 2026-09-08
+
+### New
+- The tray tooltip shows today's and this month's token totals with an estimated cost.
+
+## [0.1.2] - 2026-09-08
+
+### Pricing
+- Refreshed the API pricing catalog.
+
+## [0.1.1] - 2026-09-01
+
+### New
+- Closing the window keeps TokenStats running in the tray, with Show/Hide and Exit actions.
+- Packaged Linux AppImages can check for, download, and install updates.
+- Local sources refresh automatically at a configurable interval.
+
+### Platform
+- Fedora RPM package with a desktop launcher.
+
+### Fixed
+- macOS packages ship valid icons and only the native modules for their target.
+
+## [0.1.0] - 2026-08-12
+
+### New
+- First release: a local dashboard of token usage for Codex, Claude Code, and GitHub Copilot.
+- GitHub Copilot usage from the OpenTelemetry file exporter.
+- Custom date ranges and line, bar, and pie charts; the selected period and chart are remembered.
+- API-equivalent cost estimates labeled as estimates.
+- Reset and re-import the local database with a verified backup.
+
+### Platform
+- Linux AppImage and macOS arm64 ZIP releases.

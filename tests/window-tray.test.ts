@@ -113,7 +113,8 @@ vi.mock('electron', () => ({
   Menu: mocks.Menu,
   nativeImage: mocks.nativeImage,
   dialog: mocks.dialog,
-  ipcMain: mocks.ipcMain
+  ipcMain: mocks.ipcMain,
+  shell: { openExternal: vi.fn() }
 }))
 vi.mock('electron-updater', () => ({ autoUpdater: mocks.autoUpdater }))
 
