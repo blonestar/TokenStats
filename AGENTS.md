@@ -104,7 +104,10 @@
   The Harnesses section lists each registered source with its status, last
   scan, and "Show on dashboard" / "Include in statistics" switches; a hidden
   source disappears from the dashboard and is also left out of statistics.
-  The source-status footer is shown only on the dashboard. Both lists are persisted
+  The source-status footer is shown only on the dashboard. The main window
+  denies new windows; only links to the project repository (`PROJECT_URL` in
+  `src/shared/contracts.ts`, checked by `src/main/external-links.ts`) are
+  opened in the system browser. Both lists are persisted
   in `source-settings.json` under Electron `userData`
   (`src/main/source-settings.ts`), validated against the provider registry,
   applied as a query-time filter in the main process, and also applied to the

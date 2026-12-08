@@ -1,8 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Tray } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron'
 import { join } from 'node:path'
 import { DEFAULT_REFRESH_SETTINGS, DEFAULT_SOURCE_SETTINGS, DEFAULT_UPDATE_SETTINGS, IDLE_SCAN_STATE, type CostEstimate, type RefreshSettings, type ResetDatabaseResult, type ScanReason, type ScanResult, type ScanState, type SourceSettings, type UpdateState } from '../shared/contracts'
 import { TokenDatabase, type TraySummary } from './database'
 import { backupAndClearDatabase } from './database-reset'
+import { isAllowedExternalUrl } from './external-links'
 import { syncAppImageDesktopEntry } from './appimage-launcher'
 import { providerMigrations, sourceDefinitions } from './providers/registry'
 import { scanInWorker } from './scan-runner'
@@ -194,7 +195,10 @@ function createWindow(): void {
   updateTrayMenu()
 
   window.setMenuBarVisibility(false)
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAllowedExternalUrl(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
   window.webContents.on('before-input-event', (event, input) => {
     const action = zoomShortcutAction(input)
     if (!action) return

@@ -43,7 +43,7 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock('../src/main/scan-runner', () => import('./support/in-process-scan'))
-vi.mock('electron', () => ({ app: mocks.app, BrowserWindow: mocks.BrowserWindow, Tray: mocks.Tray, Menu: mocks.Menu, nativeImage: mocks.nativeImage, dialog: mocks.dialog, ipcMain: mocks.ipcMain }))
+vi.mock('electron', () => ({ app: mocks.app, BrowserWindow: mocks.BrowserWindow, Tray: mocks.Tray, Menu: mocks.Menu, nativeImage: mocks.nativeImage, dialog: mocks.dialog, ipcMain: mocks.ipcMain, shell: { openExternal: vi.fn() } }))
 vi.mock('electron-updater', () => ({ autoUpdater: mocks.autoUpdater }))
 
 describe('main-process reset IPC', () => {

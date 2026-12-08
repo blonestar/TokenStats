@@ -1,3 +1,4 @@
+export const PROJECT_URL = 'https://github.com/blonestar/TokenStats'
 export type TokenUsage = { inputTokens: number | null; outputTokens: number | null; cachedInputTokens: number | null; cacheWriteInputTokens: number | null; reasoningOutputTokens: number | null; totalTokens: number | null }
 export type Warning = { message: string; count: number }
 export type CostCoverage = 'complete' | 'partial' | 'none'
