@@ -21,6 +21,7 @@ export function ReportProblemDialog({ open, onClose, onCaptureScreenshot }: { op
   const [status, setStatus] = useState<string | null>(null)
   const [screenshot, setScreenshot] = useState<string | null>(null)
   const [capturing, setCapturing] = useState(false)
+  const [shareConsent, setShareConsent] = useState(false)
 
   useEffect(() => {
     const element = dialog.current
@@ -33,6 +34,7 @@ export function ReportProblemDialog({ open, onClose, onCaptureScreenshot }: { op
     setLoadError(false)
     setStatus(null)
     setScreenshot(null)
+    setShareConsent(false)
     window.tokenStats.getDiagnostics().then((report) => { if (current) setDiagnostics(report) }, () => { if (current) setLoadError(true) })
     return () => {
       current = false
@@ -49,11 +51,11 @@ export function ReportProblemDialog({ open, onClose, onCaptureScreenshot }: { op
   const copyFullReport = (): Promise<boolean> => copyText(fullReport)
   const openIssue = async (): Promise<void> => {
     if (!link || !ready) return
-    const screenshotHint = screenshot ? ' Then use "Copy screenshot" and paste it into the issue too.' : ''
+    const screenshotHint = screenshot && shareConsent ? ' Then use "Copy screenshot" and paste it into the issue too.' : ''
     if (link.mode === 'summary') {
       const copied = await copyFullReport()
       setStatus(copied ? `GitHub opened with a summary. The full report is on your clipboard; paste it into the issue.${screenshotHint}` : `GitHub opened with a summary. Use "Save report as file" and attach the file to the issue.${screenshotHint}`)
-    } else if (screenshot && await window.tokenStats.copyScreenshot().catch(() => false)) {
+    } else if (screenshot && shareConsent && await window.tokenStats.copyScreenshot().catch(() => false)) {
       setStatus(`GitHub opened in your browser. The screenshot is on your clipboard: click in the issue text and press ${PASTE_SHORTCUT}, then submit the issue.`)
     } else {
       setStatus('GitHub opened in your browser. Review the issue there and submit it.')
@@ -71,6 +73,7 @@ export function ReportProblemDialog({ open, onClose, onCaptureScreenshot }: { op
     try {
       const preview = await onCaptureScreenshot().catch(() => null)
       setScreenshot(preview)
+      setShareConsent(false)
       setStatus(preview ? null : 'The screenshot could not be taken.')
     } finally {
       setCapturing(false)
@@ -83,6 +86,7 @@ export function ReportProblemDialog({ open, onClose, onCaptureScreenshot }: { op
   }
   const removeScreenshot = (): void => {
     setScreenshot(null)
+    setShareConsent(false)
     void window.tokenStats.discardScreenshot().catch(() => undefined)
   }
   const copy = async (): Promise<void> => setStatus(await copyFullReport() ? 'Full report copied to the clipboard.' : 'The report could not be copied.')
@@ -123,8 +127,12 @@ export function ReportProblemDialog({ open, onClose, onCaptureScreenshot }: { op
         {screenshot ? <div className="report-screenshot-preview">
           <img src={screenshot} alt="Preview of the dashboard screenshot" />
           <div className="report-screenshot-actions">
-            <button type="button" className="secondary-button" onClick={() => void copyScreenshot()}>Copy screenshot</button>
-            <button type="button" className="secondary-button" onClick={() => void saveScreenshot()}>Save screenshot</button>
+            <label className="report-consent">
+              <input type="checkbox" checked={shareConsent} onChange={(event) => setShareConsent(event.target.checked)} />
+              <span>I agree to share this screenshot. GitHub issues are public.</span>
+            </label>
+            <button type="button" className="secondary-button" onClick={() => void copyScreenshot()} disabled={!shareConsent}>Copy screenshot</button>
+            <button type="button" className="secondary-button" onClick={() => void saveScreenshot()} disabled={!shareConsent}>Save screenshot</button>
             <button type="button" className="link-button" onClick={removeScreenshot}>Remove</button>
           </div>
         </div> : <button type="button" className="secondary-button" onClick={() => void takeScreenshot()} disabled={capturing} aria-busy={capturing}>{capturing ? 'Taking screenshot…' : 'Take dashboard screenshot'}</button>}
