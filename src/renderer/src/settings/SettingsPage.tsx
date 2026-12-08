@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import type { DashboardSource, RefreshSettings, SourceSettings, UpdateSettings, UpdateState } from '../../../shared/contracts'
 import { hasUpdateAction } from '../update-action'
 import { AboutSection } from './AboutSection'
+import { ChangelogSection } from './ChangelogSection'
 import { HarnessesSection } from './HarnessesSection'
 import { RefreshSection } from './RefreshSection'
 import { ResetSection } from './ResetSection'
@@ -31,6 +32,7 @@ const NAV: Array<{ id: SettingsSectionId; label: string }> = [
   { id: 'refresh', label: 'Data refresh' },
   { id: 'updates', label: 'Updates' },
   { id: 'data', label: 'Data & reset' },
+  { id: 'changelog', label: 'Changelog' },
   { id: 'about', label: 'About' }
 ]
 
@@ -51,6 +53,7 @@ export function SettingsPage(props: SettingsPageProps): React.JSX.Element {
       {section === 'refresh' && <RefreshSection sources={props.sources} refreshSettings={props.refreshSettings} busy={busy} scanning={props.scanning} onScan={props.onScan} onChange={props.onRefreshSettings} />}
       {section === 'updates' && <UpdatesSection version={props.version} updateState={props.updateState} onUpdateAction={props.onUpdateAction} onCheckForUpdates={props.onCheckForUpdates} onChange={props.onUpdateSettings} />}
       {section === 'data' && <ResetSection busy={busy} resetting={props.resetting} onReset={props.onReset} />}
+      {section === 'changelog' && <ChangelogSection version={props.version} />}
       {section === 'about' && <AboutSection version={props.version} updatesSupported={props.updateState.status !== 'unsupported'} />}
     </div>
   </div>

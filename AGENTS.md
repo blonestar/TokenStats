@@ -104,6 +104,12 @@
   The Harnesses section lists each registered source with its status, last
   scan, and "Show on dashboard" / "Include in statistics" switches; a hidden
   source disappears from the dashboard and is also left out of statistics.
+  The Changelog section renders the root `CHANGELOG.md` (bundled with Vite
+  `?raw` and parsed by `src/renderer/src/changelog.ts`) grouped by version
+  with `New`, `Improved`, `Fixed`, `Pricing`, and `Platform` badges.
+  `tests/changelog.test.ts` requires the newest `CHANGELOG.md` section to
+  match `package.json`, so every version bump must add a changelog section
+  in the same change; the release workflow runs that test.
   The source-status footer is shown only on the dashboard. The main window
   denies new windows; only links to the project repository (`PROJECT_URL` in
   `src/shared/contracts.ts`, checked by `src/main/external-links.ts`) are
@@ -264,7 +270,7 @@ readiness.
 ## Verification and handoff
 
 - The current executable checks are `pnpm test`, `pnpm typecheck`, `pnpm build`,
-  `pnpm release:check-version --stable-only -- v0.1.12`,
+  `pnpm release:check-version --stable-only -- v0.1.13`,
   `pnpm package:linux`, and `pnpm package:linux:rpm`. Run `pnpm package:win`
   and `scripts/validate-windows-package.ps1` on a Windows runner; the current
   Fedora host cannot execute that validation. Windows CI run `34980761042`

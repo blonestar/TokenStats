@@ -234,6 +234,24 @@ button:focus-visible { outline: 3px solid #e9f4ff; outline-offset: 3px; }
 .about-identity a:hover { color: #a9d3fb; text-decoration: underline; }
 .about-identity a:focus-visible { outline: 2px solid #68aef1; outline-offset: 2px; border-radius: 2px; }
 .about-list { margin: 18px 0 0; }
+.changelog { margin: 4px 0 0; padding: 0; list-style: none; }
+.changelog-release { padding: 18px 0; border-bottom: 1px solid #1f2d40; }
+.changelog-release:last-child { padding-bottom: 0; border-bottom: 0; }
+.changelog-release header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.changelog-release h3 { margin: 0; font-size: 16px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.changelog-release time { color: #94a5ba; font-size: 12px; }
+.changelog-release header a { margin-left: auto; color: #79baf8; font-size: 12px; text-decoration: none; }
+.changelog-release header a:hover { color: #a9d3fb; text-decoration: underline; }
+.changelog-release header a:focus-visible { outline: 2px solid #68aef1; outline-offset: 2px; border-radius: 2px; }
+.changelog-installed { padding: 2px 7px; border: 1px solid #3a6389; border-radius: 99px; background: #16263a; color: #bfe3ff; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.changelog-release ul { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.changelog-release ul li { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: baseline; gap: 12px; color: #dbe5f0; font-size: 13px; line-height: 1.5; }
+.change-badge { justify-self: start; padding: 1px 7px; border: 1px solid; border-radius: 5px; font-size: 10px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+.change-badge.is-new { border-color: rgba(103, 183, 255, .45); background: rgba(103, 183, 255, .12); color: #9fd0ff; }
+.change-badge.is-improved { border-color: rgba(88, 201, 196, .45); background: rgba(88, 201, 196, .12); color: #8fe0dc; }
+.change-badge.is-fixed { border-color: rgba(240, 197, 125, .45); background: rgba(240, 197, 125, .12); color: #f0c57d; }
+.change-badge.is-pricing { border-color: rgba(183, 156, 255, .45); background: rgba(183, 156, 255, .12); color: #cdb9ff; }
+.change-badge.is-platform { border-color: rgba(142, 157, 175, .45); background: rgba(142, 157, 175, .12); color: #b8c4d2; }
 .about-list > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 24px; padding: 12px 0; border-top: 1px solid #1f2d40; }
 .about-list dt { color: #94a5ba; font-size: 12px; font-weight: 650; }
 .about-list dd { margin: 0; color: #dbe5f0; font-size: 13px; line-height: 1.5; }
