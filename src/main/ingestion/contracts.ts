@@ -37,6 +37,9 @@ export type ProviderSource = SourceDefinition & {
   parserVersion: string
   root: string
   scan: (store: IngestionStore, root: string) => ProviderScanResult
+  // Counts the files a scan would read, for problem reports.
+  countFiles: (root: string) => number
+  relatedFiles?: Array<{ label: string; path: string }>
 }
 
 export type ProviderMigration = {

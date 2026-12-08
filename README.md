@@ -33,7 +33,14 @@ credentials, and raw logs are not stored.
 - Click a source card to include or exclude that harness from statistics, or
   hide it from the dashboard in Settings.
 - Settings with sidebar sections for Harnesses, Data refresh, Updates,
-  Data & reset, an in-app Changelog, and About.
+  Data & reset, an in-app Changelog, Report a problem, and About.
+- Report a problem: describe the issue, review an anonymized diagnostics
+  report (versions, source status, file and event counts, no content or
+  names), and open a prefilled GitHub issue in the default browser or copy
+  the issue link for another browser; long reports can be copied or saved as
+  a file. A small log of critical failures (error type, code, and code
+  location only; at most 30 entries) is included. Nothing is sent
+  automatically.
 - Incremental imports and Settings reset with a verified SQLite backup.
 - Startup and background scans run in a worker thread with a small progress
   bubble, plus persisted local data auto-refresh in Settings (enabled by
@@ -68,7 +75,7 @@ pnpm dev
 pnpm test
 pnpm typecheck
 pnpm build
-pnpm release:check-version --stable-only -- v0.1.16
+pnpm release:check-version --stable-only -- v0.1.18
 pnpm package:linux
 pnpm package:linux:rpm
 # Run on a Windows runner for the NSIS installer:
@@ -81,7 +88,7 @@ click-to-update flow. On Fedora, the RPM build creates a normal
 system-installable package:
 
 ```bash
-sudo dnf install ./dist/TokenStats-0.1.16-linux-x86_64.rpm
+sudo dnf install ./dist/TokenStats-0.1.18-linux-x86_64.rpm
 ```
 
 After installation, TokenStats appears in the desktop application menu under

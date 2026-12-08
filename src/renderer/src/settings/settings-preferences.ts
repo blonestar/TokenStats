@@ -1,4 +1,4 @@
-export const SETTINGS_SECTIONS = ['harnesses', 'refresh', 'updates', 'data', 'changelog', 'about'] as const
+export const SETTINGS_SECTIONS = ['harnesses', 'refresh', 'updates', 'data', 'changelog', 'support', 'about'] as const
 export type SettingsSectionId = typeof SETTINGS_SECTIONS[number]
 type PreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>
 

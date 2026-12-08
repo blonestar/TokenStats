@@ -16,6 +16,9 @@ const api: TokenStatsApi = {
   checkForUpdates: () => ipcRenderer.invoke('tokenstats:checkForUpdates'),
   downloadUpdate: () => ipcRenderer.invoke('tokenstats:downloadUpdate'),
   installUpdate: () => ipcRenderer.invoke('tokenstats:installUpdate'),
+  getDiagnostics: () => ipcRenderer.invoke('tokenstats:getDiagnostics'),
+  saveProblemReport: (text) => ipcRenderer.invoke('tokenstats:saveProblemReport', text),
+  copyToClipboard: (text) => ipcRenderer.invoke('tokenstats:copyToClipboard', text),
   onScanState: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, state: Parameters<typeof listener>[0]) => listener(state)
     ipcRenderer.on('tokenstats:scanState', handler)

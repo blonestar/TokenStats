@@ -6,6 +6,7 @@ import { ChangelogSection } from './ChangelogSection'
 import { HarnessesSection } from './HarnessesSection'
 import { RefreshSection } from './RefreshSection'
 import { ResetSection } from './ResetSection'
+import { SupportSection } from './SupportSection'
 import { loadSettingsSection, saveSettingsSection, type SettingsSectionId } from './settings-preferences'
 import { UpdatesSection } from './UpdatesSection'
 
@@ -25,6 +26,7 @@ export type SettingsPageProps = {
   onUpdateAction: () => Promise<void>
   onCheckForUpdates: () => Promise<void>
   onUpdateSettings: (changes: Partial<UpdateSettings>) => Promise<void>
+  onReportProblem: () => void
 }
 
 const NAV: Array<{ id: SettingsSectionId; label: string }> = [
@@ -33,6 +35,7 @@ const NAV: Array<{ id: SettingsSectionId; label: string }> = [
   { id: 'updates', label: 'Updates' },
   { id: 'data', label: 'Data & reset' },
   { id: 'changelog', label: 'Changelog' },
+  { id: 'support', label: 'Report a problem' },
   { id: 'about', label: 'About' }
 ]
 
@@ -54,6 +57,7 @@ export function SettingsPage(props: SettingsPageProps): React.JSX.Element {
       {section === 'updates' && <UpdatesSection version={props.version} updateState={props.updateState} onUpdateAction={props.onUpdateAction} onCheckForUpdates={props.onCheckForUpdates} onChange={props.onUpdateSettings} />}
       {section === 'data' && <ResetSection busy={busy} resetting={props.resetting} onReset={props.onReset} />}
       {section === 'changelog' && <ChangelogSection version={props.version} />}
+      {section === 'support' && <SupportSection onReportProblem={props.onReportProblem} />}
       {section === 'about' && <AboutSection version={props.version} updatesSupported={props.updateState.status !== 'unsupported'} />}
     </div>
   </div>

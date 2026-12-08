@@ -4,6 +4,15 @@ User-facing changes in each TokenStats release. Entries are grouped under
 `New`, `Improved`, `Fixed`, `Pricing`, and `Platform`. The newest version must
 match `package.json`; the test suite and release workflow enforce this.
 
+## [0.1.18] - 2026-12-08
+
+### New
+- Report a problem from Settings, or from the dashboard when no usage was found. Describe what went wrong, review the full diagnostics report, and open a prefilled GitHub issue in your browser.
+- The report lists the app, Electron, and OS versions, the Linux session type (Wayland or X11), whether GPU acceleration is active, each source's status, parser version, anonymized folder, file and event counts, recent scan results, and known Claude Desktop folders. It never contains prompts, responses, file contents, file or project names, environment variable values, or your OS user name.
+- Copy the full report or save it as a file when it is too long for a GitHub link.
+- Copy the prefilled issue link to open it in a browser other than the default one.
+- TokenStats keeps a small log of critical failures (source scan errors, scan worker and reset failures, main-process exceptions, and renderer or GPU process crashes) and adds it to the report. Each entry keeps only the error type, code, and code location, never the message; a repeated failure updates one entry, and the log never holds more than 30 entries.
+
 ## [0.1.17] - 2026-12-08
 
 ### Fixed

@@ -75,7 +75,7 @@ export const claudeProvider: ProviderModule = {
   definition: SOURCE_DEFINITION,
   discover: ({ home, env }) => {
     const configRoot = sourceRoot(env.CLAUDE_CONFIG_DIR, join(home, '.claude'))
-    return [{ ...SOURCE_DEFINITION, parserVersion: PARSER_VERSION, root: join(configRoot, 'projects'), scan: scanClaude }]
+    return [{ ...SOURCE_DEFINITION, parserVersion: PARSER_VERSION, root: join(configRoot, 'projects'), scan: scanClaude, countFiles: (root) => files(root).length }]
   },
   migrations: [claudeLegacyFileMigration]
 }

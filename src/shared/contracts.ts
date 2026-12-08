@@ -34,7 +34,11 @@ export type Dashboard = {
   categories: Array<{ category: string; tokens: number }>
   sources: DashboardSource[]
 }
-export type ScanSourceResult = { sourceId: string; providerId: string; label: string; kind: string; status: SourceStatus | 'success'; filesScanned: number; eventsImported: number; warnings: number; error?: string }
+// Error type, code, and code locations only; messages are never kept because they can quote paths or file content.
+export type ErrorSummary = { name: string; code: string | null; syscall: string | null; exitCode: number | null; frames: string[] }
+export type ErrorLogArea = 'scan' | 'scan-worker' | 'reset' | 'main' | 'renderer' | 'gpu'
+export type ErrorLogEntry = ErrorSummary & { area: ErrorLogArea; sourceId: string | null; firstAt: string; lastAt: string; count: number }
+export type ScanSourceResult = { sourceId: string; providerId: string; label: string; kind: string; status: SourceStatus | 'success'; filesScanned: number; eventsImported: number; warnings: number; error?: string; failure?: ErrorSummary }
 export type ScanResult = { ok: boolean; filesScanned: number; eventsImported: number; warnings: number; sources: ScanSourceResult[]; error?: string }
 export type ResetDatabaseResult = { ok: boolean; cancelled?: boolean; backupName?: string; eventsBackedUp?: number; reimport?: ScanResult; error?: string }
 export type ScanReason = 'startup' | 'manual' | 'automatic' | 'reset'
@@ -50,6 +54,39 @@ export type UpdateIntervalHours = typeof UPDATE_INTERVAL_HOURS[number]
 export type UpdateSettings = { enabled: boolean; checkOnStartup: boolean; intervalHours: UpdateIntervalHours }
 export const DEFAULT_UPDATE_SETTINGS: UpdateSettings = { enabled: true, checkOnStartup: true, intervalHours: 6 }
 export type UpdateState = { status: UpdateStatus; version: string | null; progress: number | null; message: string | null; canInstall: boolean; settings: UpdateSettings; lastCheckedAt: string | null; nextCheckAt: string | null }
+export type DiagnosticsPathProbe = { path: string; exists: boolean; kind: 'directory' | 'file' | 'other' | 'missing'; files: number | null; jsonlFiles: number | null; topLevelDirectories: string[]; truncated: boolean; error: string | null }
+export type DiagnosticsSource = {
+  sourceId: string
+  label: string
+  status: SourceStatus
+  storedParserVersion: string | null
+  currentParserVersion: string
+  lastSuccessfulScan: string | null
+  root: string
+  rootExists: boolean
+  matchingFiles: number | null
+  fileListingError: string | null
+  relatedFiles: Array<{ label: string; path: string; kind: DiagnosticsPathProbe['kind'] }>
+  events: number
+  includedEvents: number
+  firstEventAt: string | null
+  lastEventAt: string | null
+  recentRunWarnings: number
+  envOverrides: Record<string, boolean>
+}
+export type DiagnosticsScanRun = { sourceId: string; startedAt: string; finishedAt: string | null; status: string; filesScanned: number; eventsImported: number; warningCount: number; warnings: string[] }
+export type DiagnosticsReport = {
+  generatedAt: string
+  app: { version: string; build: 'appimage' | 'packaged' | 'development'; electron: string; chrome: string; node: string }
+  system: { platform: string; release: string; arch: string; locale: string; timeZone: string; display: string; gpu: Record<string, string> }
+  database: { schemaVersion: number | null; providerMigrations: string[] }
+  sources: DiagnosticsSource[]
+  alternativeLocations: Array<{ label: string } & DiagnosticsPathProbe>
+  recentScanRuns: DiagnosticsScanRun[]
+  errors: ErrorLogEntry[]
+  settings: { hiddenSourceIds: string[]; excludedSourceIds: string[]; refresh: RefreshSettings; updates: UpdateSettings & { status: UpdateStatus } }
+}
+export type SaveReportResult = { ok: boolean; cancelled?: boolean; error?: string }
 export interface TokenStatsApi {
   getDashboard(query?: DashboardQuery): Promise<Dashboard>
   getVersion(): Promise<string>
@@ -66,6 +103,9 @@ export interface TokenStatsApi {
   checkForUpdates(): Promise<UpdateState>
   downloadUpdate(): Promise<UpdateState>
   installUpdate(): Promise<UpdateState>
+  getDiagnostics(): Promise<DiagnosticsReport>
+  saveProblemReport(text: string): Promise<SaveReportResult>
+  copyToClipboard(text: string): Promise<boolean>
   onScanState(listener: (state: ScanState) => void): () => void
   onScanComplete(listener: (result: ScanResult) => void): () => void
   onUpdateState(listener: (state: UpdateState) => void): () => void

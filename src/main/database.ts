@@ -18,6 +18,24 @@ export type TraySummary = {
   monthCost: CostEstimate
 }
 
+export type DiagnosticsSnapshot = {
+  schemaVersion: number
+  providerMigrations: string[]
+  sources: Record<string, { status: SourceStatus; parserVersion: string; lastSuccessfulScan: string | null }>
+  events: Record<string, { events: number; includedEvents: number; firstEventAt: string | null; lastEventAt: string | null }>
+  recentRunWarnings: Record<string, number>
+  recentRuns: Array<{ sourceId: string; startedAt: string; finishedAt: string | null; status: string; filesScanned: number; eventsImported: number; warningCount: number; warnings: string[] }>
+}
+
+const warningMessages = (json: string): string[] => {
+  try {
+    const parsed: unknown = JSON.parse(json)
+    return Array.isArray(parsed) ? parsed.flatMap((warning) => typeof warning?.message === 'string' ? [warning.message] : []) : []
+  } catch {
+    return []
+  }
+}
+
 const periods: DashboardPeriod[] = ['today', 'yesterday', 'thisWeek', 'lastWeek', 'thisMonth', 'lastMonth', 'last6Months']
 const validPeriod = (value: unknown): DashboardPeriod => periods.includes(value as DashboardPeriod) ? value as DashboardPeriod : 'thisMonth'
 const localDate = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -253,6 +271,20 @@ INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, datetime(
     }
   }
   getDataCounts(): DatabaseDataCounts { return dataCounts(this.db) }
+  // Non-content metadata for problem reports: no session IDs, file IDs, or token rows leave this method.
+  diagnosticsSnapshot(recentRunLimit = 15, runsPerSource = 5): DiagnosticsSnapshot {
+    const rows = <T>(sql: string, ...params: unknown[]): T[] => this.db.prepare(sql).all(...params) as T[]
+    const sources = Object.fromEntries(rows<{ id: string; status: SourceStatus; parserVersion: string; lastSuccessfulScan: string | null }>('SELECT id,status,parser_version parserVersion,last_successful_scan lastSuccessfulScan FROM sources')
+      .map(({ id, ...source }) => [id, source]))
+    const events = Object.fromEntries(rows<{ sourceId: string; events: number; includedEvents: number; firstEventAt: string | null; lastEventAt: string | null }>('SELECT source_id sourceId,count(*) events,sum(included) includedEvents,min(occurred_at) firstEventAt,max(occurred_at) lastEventAt FROM usage_events GROUP BY source_id')
+      .map(({ sourceId, ...stats }) => [sourceId, { ...stats, includedEvents: Number(stats.includedEvents ?? 0) }]))
+    const recentRunWarnings = Object.fromEntries(rows<{ sourceId: string; warnings: number }>('SELECT source_id sourceId,sum(warning_count) warnings FROM (SELECT source_id,warning_count,row_number() OVER (PARTITION BY source_id ORDER BY id DESC) position FROM scan_runs) WHERE position<=? GROUP BY source_id', runsPerSource)
+      .map(({ sourceId, warnings }) => [sourceId, Number(warnings ?? 0)]))
+    const recentRuns = rows<{ sourceId: string; startedAt: string; finishedAt: string | null; status: string; filesScanned: number; eventsImported: number; warningCount: number; warningsJson: string }>('SELECT source_id sourceId,started_at startedAt,finished_at finishedAt,status,files_scanned filesScanned,events_imported eventsImported,warning_count warningCount,warnings_json warningsJson FROM scan_runs ORDER BY id DESC LIMIT ?', recentRunLimit)
+      .map(({ warningsJson, ...run }) => ({ ...run, warnings: [...new Set(warningMessages(warningsJson))] }))
+    const providerMigrations = rows<{ id: string }>("SELECT migration_id || '@' || version id FROM provider_migrations ORDER BY migration_id,version").map(({ id }) => id)
+    return { schemaVersion: this.schemaVersion(), providerMigrations, sources, events, recentRunWarnings, recentRuns }
+  }
   schemaVersion(): number { return Number(this.db.prepare('SELECT max(version) FROM schema_migrations').pluck().get() ?? 0) }
   async backup(destination: string): Promise<void> { await this.db.backup(destination) }
   clearImportedData(): void {

@@ -1,11 +1,15 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, shell, Tray } from 'electron'
+import { writeFile } from 'node:fs/promises'
+import { arch, release } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULT_REFRESH_SETTINGS, DEFAULT_SOURCE_SETTINGS, DEFAULT_UPDATE_SETTINGS, IDLE_SCAN_STATE, type CostEstimate, type RefreshSettings, type ResetDatabaseResult, type ScanReason, type ScanResult, type ScanState, type SourceSettings, type UpdateState } from '../shared/contracts'
+import { DEFAULT_REFRESH_SETTINGS, DEFAULT_SOURCE_SETTINGS, DEFAULT_UPDATE_SETTINGS, IDLE_SCAN_STATE, type CostEstimate, type RefreshSettings, type DiagnosticsReport, type ResetDatabaseResult, type SaveReportResult, type ScanReason, type ScanResult, type ScanState, type SourceSettings, type UpdateState } from '../shared/contracts'
 import { TokenDatabase, type TraySummary } from './database'
 import { backupAndClearDatabase } from './database-reset'
+import { collectDiagnostics } from './diagnostics/collect'
+import { ErrorLog, summarizeError } from './error-log'
 import { isAllowedExternalUrl } from './external-links'
 import { syncAppImageDesktopEntry } from './appimage-launcher'
-import { providerMigrations, sourceDefinitions } from './providers/registry'
+import { currentSources, providerMigrations, sourceDefinitions } from './providers/registry'
 import { scanInWorker } from './scan-runner'
 import { loadRefreshSettings, parseRefreshSettings, saveRefreshSettings } from './refresh-settings'
 import { RefreshScheduler } from './refresh-scheduler'
@@ -14,8 +18,10 @@ import { loadUpdateSettings, parseUpdateSettings, saveUpdateSettings } from './u
 import { createUpdateController, initialUpdateState, isLinuxAppImageUpdateSupported, type UpdateController } from './updater'
 export { sourceRoot } from './providers/discovery'
 export { currentSources, scanAllSources } from './scan'
+const MAX_REPORT_BYTES = 1024 * 1024
 
 let database: TokenDatabase | undefined
+let errorLog: ErrorLog | undefined
 let databaseFile: string | undefined
 let scanRunning = false
 let resetRunning = false
@@ -91,6 +97,7 @@ function publishScanState(nextState: ScanState): void {
 }
 
 function publishScanComplete(result: ScanResult): void {
+  for (const source of result.sources) if (source.failure) errorLog?.record('scan', source.failure, source.sourceId)
   mainWindow?.webContents.send('tokenstats:scanComplete', result)
   updateTrayTooltip()
 }
@@ -199,6 +206,9 @@ function createWindow(): void {
     if (isAllowedExternalUrl(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
+  window.webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason !== 'clean-exit') errorLog?.record('renderer', summarizeError({ name: 'RenderProcessGone', code: details.reason }, details.exitCode))
+  })
   window.webContents.on('before-input-event', (event, input) => {
     const action = zoomShortcutAction(input)
     if (!action) return
@@ -252,6 +262,9 @@ async function runAllScan(reason: ScanReason = 'manual'): Promise<ScanResult> {
     const result = await scanInWorker(databaseFile)
     publishScanComplete(result)
     return result
+  } catch (error) {
+    errorLog?.record('scan-worker', summarizeError(error))
+    throw error
   } finally {
     scanRunning = false
     publishScanState(IDLE_SCAN_STATE)
@@ -305,11 +318,13 @@ async function resetDatabase(): Promise<ResetDatabaseResult> {
       const reimport = await scanInWorker(file)
       publishScanComplete(reimport)
       return { ...reset, ok: reimport.ok, reimport, ...(reimport.ok ? {} : { error: 'Database reset succeeded, but re-import reported an error.' }) }
-    } catch {
+    } catch (error) {
+      errorLog?.record('scan-worker', summarizeError(error))
       const reimport: ScanResult = { ok: false, filesScanned: 0, eventsImported: 0, warnings: 1, sources: [], error: 'Re-import failed before a source result was recorded.' }
       return { ...reset, ok: false, reimport, error: `Database reset succeeded, but re-import failed. Verified backup ${reset.backupName ?? 'was'} retained.` }
     }
-  } catch {
+  } catch (error) {
+    errorLog?.record('reset', summarizeError(error))
     return { ok: false, error: 'The database could not be reset. Existing data was kept.' }
   } finally {
     resetRunning = false
@@ -318,8 +333,62 @@ async function resetDatabase(): Promise<ResetDatabaseResult> {
   }
 }
 
+function diagnostics(): DiagnosticsReport {
+  if (!database) throw new Error('Local database is not ready.')
+  return collectDiagnostics({
+    now: new Date(),
+    app: { version: app.getVersion(), build: process.env.APPIMAGE ? 'appimage' : app.isPackaged ? 'packaged' : 'development', electron: process.versions.electron ?? 'unknown', chrome: process.versions.chrome ?? 'unknown', node: process.versions.node },
+    system: { platform: process.platform, release: release(), arch: arch(), locale: app.getLocale(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'unknown', display: displaySession(), gpu: { ...app.getGPUFeatureStatus() } },
+    home: app.getPath('home'),
+    env: process.env,
+    sources: currentSources(app.getPath('home'), process.env),
+    snapshot: database.diagnosticsSnapshot(),
+    sourceSettings,
+    refreshSettings,
+    updateSettings,
+    updateStatus: (updateController?.getState() ?? initialUpdateState).status,
+    errors: errorLog?.entries() ?? []
+  })
+}
+
+// Electron's clipboard works without window focus, unlike navigator.clipboard in the renderer.
+function copyToClipboard(text: unknown): boolean {
+  if (typeof text !== 'string' || text.length === 0 || Buffer.byteLength(text) > MAX_REPORT_BYTES) return false
+  clipboard.writeText(text)
+  return true
+}
+
+// Only the session kind (wayland, x11, …) on Linux; display names and sockets are not reported.
+function displaySession(): string {
+  if (process.platform !== 'linux') return 'native'
+  const kind = process.env.XDG_SESSION_TYPE
+  return kind && /^[a-z0-9-]{1,20}$/.test(kind) ? kind : process.env.WAYLAND_DISPLAY ? 'wayland' : process.env.DISPLAY ? 'x11' : 'unknown'
+}
+
+async function saveProblemReport(text: unknown): Promise<SaveReportResult> {
+  if (typeof text !== 'string' || text.length === 0 || Buffer.byteLength(text) > MAX_REPORT_BYTES) return { ok: false, error: 'The report could not be saved.' }
+  const options = { title: 'Save problem report', defaultPath: join(app.getPath('downloads'), `tokenstats-report-${new Date().toISOString().slice(0, 10)}.md`), filters: [{ name: 'Markdown', extensions: ['md'] }, { name: 'Text', extensions: ['txt'] }] }
+  try {
+    const result = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return { ok: false, cancelled: true }
+    await writeFile(result.filePath, text, 'utf8')
+    return { ok: true }
+  } catch {
+    return { ok: false, error: 'The report could not be saved.' }
+  }
+}
+
+// The monitor observes uncaught exceptions without replacing Electron's default handling.
+process.on('uncaughtExceptionMonitor', (error) => { errorLog?.record('main', summarizeError(error)) })
+process.on('unhandledRejection', (reason) => { errorLog?.record('main', summarizeError(reason)) })
+
 app.whenReady().then(() => {
   const userDataPath = app.getPath('userData')
+  errorLog = new ErrorLog(join(userDataPath, 'error-log.json'))
+  // GPU process failures (for example a Mesa driver the sandbox cannot load) leave the window blank or unaccelerated.
+  app.on('child-process-gone', (_event, details) => {
+    if (details.type === 'GPU' && details.reason !== 'clean-exit') errorLog?.record('gpu', summarizeError({ name: 'GpuProcessGone', code: details.reason }, details.exitCode))
+  })
   syncAppImageLauncher(process.env.APPIMAGE)
   updateSettings = loadUpdateSettings(userDataPath)
   refreshSettings = loadRefreshSettings(userDataPath)
@@ -368,6 +437,9 @@ app.whenReady().then(() => {
   })
   ipcMain.handle('tokenstats:checkForUpdates', () => updateController?.checkForUpdates() ?? initialUpdateState)
   ipcMain.handle('tokenstats:downloadUpdate', () => updateController?.downloadUpdate() ?? initialUpdateState)
+  ipcMain.handle('tokenstats:getDiagnostics', diagnostics)
+  ipcMain.handle('tokenstats:saveProblemReport', (_event, text: unknown) => saveProblemReport(text))
+  ipcMain.handle('tokenstats:copyToClipboard', (_event, text: unknown) => copyToClipboard(text))
   ipcMain.handle('tokenstats:installUpdate', () => updateController?.installUpdate() ?? initialUpdateState)
 
   updateController = createUpdateController({

@@ -139,11 +139,46 @@
   card out; clicking again includes it. The Settings page
   (`src/renderer/src/settings/`) uses a full-width layout with a sidebar
   (horizontal tabs below 940px) for Harnesses, Data refresh, Updates, Data &
-  reset, and About sections; the selected section is persisted in renderer
+  reset, Changelog, Report a problem, and About sections; the selected section is persisted in renderer
   `localStorage`, and save failures are shown inside the affected section.
   The Harnesses section lists each registered source with its status, last
   scan, and "Show on dashboard" / "Include in statistics" switches; a hidden
   source disappears from the dashboard and is also left out of statistics.
+  The "Report a problem" section (`src/renderer/src/settings/SupportSection.tsx`)
+  and a link in the dashboard empty state open `ReportProblemDialog.tsx`: a
+  required description, optional steps, a privacy notice, and expandable
+  previews of the exact issue body. The main process collects diagnostics via
+  `tokenstats:getDiagnostics` (`src/main/diagnostics/collect.ts`, using
+  `TokenDatabase.diagnosticsSnapshot()` and each `ProviderSource.countFiles` /
+  `relatedFiles`): app/Electron/Chrome/Node/OS versions, Linux session type
+  (wayland/x11), Electron GPU feature status, locale, time zone,
+  per-source status, stored and current parser versions, anonymized roots,
+  matching-file counts or a filesystem error code, event counts and date
+  range, recent warnings, override variables as booleans only, known
+  alternative locations (default Codex/Claude/Copilot folders while an override
+  is active, XDG Claude, Linux `~/.config/Claude` and
+  Windows `%APPDATA%`/`%LOCALAPPDATA%` Claude Desktop folders, macOS
+  `~/Library/Application Support/Claude`) with file counts and sanitized
+  top-level directory names, recent scan runs, schema version, and settings.
+  Every path goes through `src/main/diagnostics/anonymize.ts`; no content,
+  file names below the top level, session IDs, or variable values are
+  reported. `src/main/error-log.ts` keeps `error-log.json` under `userData`:
+  at most 30 critical failures (per-source scan exceptions carried from the
+  worker as `ScanSourceResult.failure`, scan-worker and reset failures,
+  main-process uncaught exceptions via `uncaughtExceptionMonitor`, unhandled
+  rejections, and non-clean renderer and GPU process exits). `summarizeError` keeps only the
+  error name, code, system call, exit code, and up to five
+  `function (bundle-file:line:col)` frames; messages and folders are dropped
+  because they can quote paths or parsed content. A repeated failure updates
+  one entry's count and timestamps instead of adding entries; the newest 10
+  are included in the report. `src/shared/problem-report.ts` formats the Markdown report and
+  builds the `issues/new?title&labels=bug&body` URL, falling back to a summary
+  (and a shortened description) to stay under 7,500 characters; the full
+  report can be copied or saved through `tokenstats:saveProblemReport` (save
+  dialog, 1 MB limit). `src/main/external-links.ts` allows that issue form only
+  with `title`, `body`, and `labels` and within the length limit, and rejects
+  query strings on other project pages. Submission is always manual in the
+  default browser, or in any browser through the "Copy issue link" button; no GitHub token is embedded.
   The Changelog section renders the root `CHANGELOG.md` (bundled with Vite
   `?raw` and parsed by `src/renderer/src/changelog.ts`) as a per-version
   accordion (only the installed version is expanded by default) with `New`, `Improved`, `Fixed`, `Pricing`, and `Platform` badges.
@@ -152,8 +187,8 @@
   in the same change; the release workflow runs that test.
   The source-status footer is shown only on the dashboard. The main window
   denies new windows; only links to the project repository (`PROJECT_URL` in
-  `src/shared/contracts.ts`, checked by `src/main/external-links.ts`) are
-  opened in the system browser. Both lists are persisted
+  `src/shared/contracts.ts`, checked by `src/main/external-links.ts`; query
+  strings only on the prefilled issue form) are opened in the system browser. Both lists are persisted
   in `source-settings.json` under Electron `userData`
   (`src/main/source-settings.ts`), validated against the provider registry,
   applied as a query-time filter in the main process, and also applied to the
@@ -310,7 +345,7 @@ readiness.
 ## Verification and handoff
 
 - The current executable checks are `pnpm test`, `pnpm typecheck`, `pnpm build`,
-  `pnpm release:check-version --stable-only -- v0.1.16`,
+  `pnpm release:check-version --stable-only -- v0.1.18`,
   `pnpm package:linux`, and `pnpm package:linux:rpm`. Run `pnpm package:win`
   and `scripts/validate-windows-package.ps1` on a Windows runner; the current
   Fedora host cannot execute that validation. Windows CI run `34980761042`
@@ -348,6 +383,12 @@ readiness.
   requests) within 0.42M tokens across 3 threads. Codex
   `state_5.sqlite` `threads.tokens_used` (22.92B) matches the final cumulative
   totals, which include 7.94B of inherited fork base.
+- The problem report is covered by `tests/anonymize.test.ts` (Linux, macOS,
+  and Windows path shapes), `tests/diagnostics.test.ts` (fake-home fixtures
+  asserting that user names, content, and project names do not leak),
+  `tests/problem-report.test.ts` (formatting, encoding, URL length fallback),
+  `tests/error-log.test.ts` (sanitized summaries, merging, size bound),
+  `tests/external-links.test.ts`, and `tests/diagnostics-ipc.test.ts`.
 - Source visibility/inclusion settings persistence/validation, their
   dashboard and tray filtering, and the source-settings IPC are covered by
   `tests/source-settings.test.ts` and `tests/window-tray.test.ts`.
