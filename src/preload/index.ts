@@ -19,6 +19,10 @@ const api: TokenStatsApi = {
   getDiagnostics: () => ipcRenderer.invoke('tokenstats:getDiagnostics'),
   saveProblemReport: (text) => ipcRenderer.invoke('tokenstats:saveProblemReport', text),
   copyToClipboard: (text) => ipcRenderer.invoke('tokenstats:copyToClipboard', text),
+  captureWindow: () => ipcRenderer.invoke('tokenstats:captureWindow'),
+  copyScreenshot: () => ipcRenderer.invoke('tokenstats:copyScreenshot'),
+  saveScreenshot: () => ipcRenderer.invoke('tokenstats:saveScreenshot'),
+  discardScreenshot: () => ipcRenderer.invoke('tokenstats:discardScreenshot'),
   onScanState: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, state: Parameters<typeof listener>[0]) => listener(state)
     ipcRenderer.on('tokenstats:scanState', handler)

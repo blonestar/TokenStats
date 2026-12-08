@@ -329,3 +329,13 @@ button:focus-visible { outline: 3px solid #e9f4ff; outline-offset: 3px; }
 .report-status { margin: 6px 0 0; color: #9fd7a8; font-size: 12px; }
 .report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .report-actions-spacer { flex: 1 1 auto; }
+
+.report-dialog.is-capturing, .report-dialog.is-capturing::backdrop { visibility: hidden; }
+.report-screenshot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; padding: 10px 12px; border: 1px solid #1f2d40; border-radius: 8px; background: #0d1622; }
+.report-screenshot-text { flex: 1 1 320px; }
+.report-screenshot-text strong { color: #dbe5f0; font-size: 13px; }
+.report-screenshot-text p { margin: 4px 0 0; color: #9dafc3; font-size: 12px; line-height: 1.45; }
+.report-screenshot-preview { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 12px; }
+.report-screenshot-preview img { width: 240px; max-width: 100%; height: auto; border: 1px solid #2b3d55; border-radius: 6px; }
+.report-screenshot-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.report-account { margin: 8px 0 0; color: #8496ab; font-size: 11px; }

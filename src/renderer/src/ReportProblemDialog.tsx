@@ -8,7 +8,9 @@ function linkBody(url: string): string {
   return new URL(url).searchParams.get('body') ?? ''
 }
 
-export function ReportProblemDialog({ open, onClose }: { open: boolean; onClose: () => void }): React.JSX.Element {
+const PASTE_SHORTCUT = navigator.platform.toLowerCase().includes('mac') ? '⌘V' : 'Ctrl+V'
+
+export function ReportProblemDialog({ open, onClose, onCaptureScreenshot }: { open: boolean; onClose: () => void; onCaptureScreenshot: () => Promise<string | null> }): React.JSX.Element {
   const dialog = useRef<HTMLDialogElement>(null)
   const summaryId = useId()
   const detailsId = useId()
@@ -17,6 +19,8 @@ export function ReportProblemDialog({ open, onClose }: { open: boolean; onClose:
   const [diagnostics, setDiagnostics] = useState<DiagnosticsReport | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
+  const [screenshot, setScreenshot] = useState<string | null>(null)
+  const [capturing, setCapturing] = useState(false)
 
   useEffect(() => {
     const element = dialog.current
@@ -28,8 +32,12 @@ export function ReportProblemDialog({ open, onClose }: { open: boolean; onClose:
     setDiagnostics(null)
     setLoadError(false)
     setStatus(null)
+    setScreenshot(null)
     window.tokenStats.getDiagnostics().then((report) => { if (current) setDiagnostics(report) }, () => { if (current) setLoadError(true) })
-    return () => { current = false }
+    return () => {
+      current = false
+      void window.tokenStats.discardScreenshot().catch(() => undefined)
+    }
   }, [open])
 
   const problem = useMemo(() => ({ summary, details }), [summary, details])
@@ -41,9 +49,12 @@ export function ReportProblemDialog({ open, onClose }: { open: boolean; onClose:
   const copyFullReport = (): Promise<boolean> => copyText(fullReport)
   const openIssue = async (): Promise<void> => {
     if (!link || !ready) return
+    const screenshotHint = screenshot ? ' Then use "Copy screenshot" and paste it into the issue too.' : ''
     if (link.mode === 'summary') {
       const copied = await copyFullReport()
-      setStatus(copied ? 'GitHub opened with a summary. The full report is on your clipboard; paste it into the issue.' : 'GitHub opened with a summary. Use "Save report as file" and attach the file to the issue.')
+      setStatus(copied ? `GitHub opened with a summary. The full report is on your clipboard; paste it into the issue.${screenshotHint}` : `GitHub opened with a summary. Use "Save report as file" and attach the file to the issue.${screenshotHint}`)
+    } else if (screenshot && await window.tokenStats.copyScreenshot().catch(() => false)) {
+      setStatus(`GitHub opened in your browser. The screenshot is on your clipboard: click in the issue text and press ${PASTE_SHORTCUT}, then submit the issue.`)
     } else {
       setStatus('GitHub opened in your browser. Review the issue there and submit it.')
     }
@@ -55,13 +66,32 @@ export function ReportProblemDialog({ open, onClose }: { open: boolean; onClose:
     if (!copied) setStatus('The issue link could not be copied.')
     else setStatus(link.mode === 'summary' ? 'Issue link copied. Paste it into any browser. The link holds only a summary, so also use "Copy full report" or "Save report as file" and add the full report to the issue.' : 'Issue link copied. Paste it into any browser where you are signed in to GitHub.')
   }
+  const takeScreenshot = async (): Promise<void> => {
+    setCapturing(true)
+    try {
+      const preview = await onCaptureScreenshot().catch(() => null)
+      setScreenshot(preview)
+      setStatus(preview ? null : 'The screenshot could not be taken.')
+    } finally {
+      setCapturing(false)
+    }
+  }
+  const copyScreenshot = async (): Promise<void> => setStatus(await window.tokenStats.copyScreenshot().catch(() => false) ? `Screenshot copied. Paste it into the GitHub issue with ${PASTE_SHORTCUT}.` : 'The screenshot could not be copied.')
+  const saveScreenshot = async (): Promise<void> => {
+    const result = await window.tokenStats.saveScreenshot().catch(() => ({ ok: false, cancelled: false }))
+    if (!result.cancelled) setStatus(result.ok ? 'Screenshot saved. Drag the file into the GitHub issue to attach it.' : 'The screenshot could not be saved.')
+  }
+  const removeScreenshot = (): void => {
+    setScreenshot(null)
+    void window.tokenStats.discardScreenshot().catch(() => undefined)
+  }
   const copy = async (): Promise<void> => setStatus(await copyFullReport() ? 'Full report copied to the clipboard.' : 'The report could not be copied.')
   const save = async (): Promise<void> => {
     const result = await window.tokenStats.saveProblemReport(fullReport).catch(() => ({ ok: false, cancelled: false }))
     if (!result.cancelled) setStatus(result.ok ? 'Report saved.' : 'The report could not be saved.')
   }
 
-  return <dialog ref={dialog} className="report-dialog" aria-labelledby={`${summaryId}-title`} onClose={onClose} onCancel={onClose}>
+  return <dialog ref={dialog} className={`report-dialog${capturing ? ' is-capturing' : ''}`} aria-labelledby={`${summaryId}-title`} onClose={onClose} onCancel={onClose}>
     <form method="dialog" className="report-dialog-body" onSubmit={(event) => { event.preventDefault(); void openIssue() }}>
       <header>
         <p className="section-kicker">Support</p>
@@ -85,7 +115,22 @@ export function ReportProblemDialog({ open, onClose }: { open: boolean; onClose:
           <pre>{fullReport}</pre>
         </details>}
       </>}
+      <section className="report-screenshot" aria-label="Screenshot">
+        <div className="report-screenshot-text">
+          <strong>Screenshot <span className="report-optional">Optional</span></strong>
+          <p>Shows your dashboard, including token totals, model names, and estimated costs. It is never added automatically: you paste or attach it in the GitHub issue yourself.</p>
+        </div>
+        {screenshot ? <div className="report-screenshot-preview">
+          <img src={screenshot} alt="Preview of the dashboard screenshot" />
+          <div className="report-screenshot-actions">
+            <button type="button" className="secondary-button" onClick={() => void copyScreenshot()}>Copy screenshot</button>
+            <button type="button" className="secondary-button" onClick={() => void saveScreenshot()}>Save screenshot</button>
+            <button type="button" className="link-button" onClick={removeScreenshot}>Remove</button>
+          </div>
+        </div> : <button type="button" className="secondary-button" onClick={() => void takeScreenshot()} disabled={capturing} aria-busy={capturing}>{capturing ? 'Taking screenshot…' : 'Take dashboard screenshot'}</button>}
+      </section>
       {status && <p className="report-status" role="status">{status}</p>}
+      <p className="report-account">Submitting the issue requires a free GitHub account.</p>
       <footer className="report-actions">
         <button type="button" className="secondary-button" onClick={() => void copy()} disabled={!diagnostics}>Copy full report</button>
         <button type="button" className="secondary-button" onClick={() => void save()} disabled={!diagnostics}>Save report as file</button>

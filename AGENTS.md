@@ -179,6 +179,14 @@
   with `title`, `body`, and `labels` and within the length limit, and rejects
   query strings on other project pages. Submission is always manual in the
   default browser, or in any browser through the "Copy issue link" button; no GitHub token is embedded.
+  The dialog notes that a free GitHub account is required. An optional
+  "Take dashboard screenshot" action hides the dialog, briefly switches to the
+  dashboard, and calls `tokenstats:captureWindow` (`webContents.capturePage`);
+  the main process keeps only the last full-size image in memory, returns a
+  640-px preview, and exposes `copyScreenshot` (clipboard image),
+  `saveScreenshot` (PNG save dialog), and `discardScreenshot` (also called when
+  the dialog closes). A screenshot is never uploaded; when GitHub opens with
+  the full report, the screenshot is copied for the user to paste.
   The Changelog section renders the root `CHANGELOG.md` (bundled with Vite
   `?raw` and parsed by `src/renderer/src/changelog.ts`) as a per-version
   accordion (only the installed version is expanded by default) with `New`, `Improved`, `Fixed`, `Pricing`, and `Platform` badges.
