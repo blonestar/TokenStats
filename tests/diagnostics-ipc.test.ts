@@ -50,7 +50,7 @@ vi.mock('electron-updater', () => ({ autoUpdater: mocks.autoUpdater }))
 
 describe('main-process problem report IPC', () => {
   let directory: string
-  const keys = ['HOME', 'CLAUDE_CONFIG_DIR', 'COPILOT_HOME', 'COPILOT_OTEL_FILE_EXPORTER_PATH', 'APPIMAGE'] as const
+  const keys = ['HOME', 'USERPROFILE', 'CLAUDE_CONFIG_DIR', 'COPILOT_HOME', 'COPILOT_OTEL_FILE_EXPORTER_PATH', 'APPIMAGE'] as const
   const originalEnvironment = Object.fromEntries(keys.map((key) => [key, process.env[key]]))
   let getDiagnostics: () => DiagnosticsReport
   let save: (event: unknown, text: unknown) => Promise<SaveReportResult>
@@ -58,6 +58,8 @@ describe('main-process problem report IPC', () => {
   beforeAll(async () => {
     directory = mkdtempSync(join(tmpdir(), 'tokenstats-report-ipc-'))
     process.env.HOME = directory
+    // os.homedir() reads USERPROFILE on Windows, and the scan discovers sources from it.
+    process.env.USERPROFILE = directory
     delete process.env.CLAUDE_CONFIG_DIR
     delete process.env.COPILOT_HOME
     delete process.env.COPILOT_OTEL_FILE_EXPORTER_PATH
@@ -86,7 +88,7 @@ describe('main-process problem report IPC', () => {
     expect(report.app).toMatchObject({ version: '9.9.9-test', build: 'packaged', node: process.versions.node })
     expect(report.system).toMatchObject({ platform: process.platform, locale: 'sr-Latn-RS' })
     expect(report.sources.map((source) => source.sourceId)).toEqual(['codex-current-user', 'claude-current-user', 'copilot-current-user'])
-    expect(report.sources[1]).toMatchObject({ root: '~/.claude/projects', rootExists: true, matchingFiles: 1, status: 'healthy' })
+    expect(report.sources[1]).toMatchObject({ root: process.platform === 'win32' ? '%USERPROFILE%\\.claude\\projects' : '~/.claude/projects', rootExists: true, matchingFiles: 1, status: 'healthy' })
     expect(report.sources[1].events).toBeGreaterThan(0)
     const text = JSON.stringify(report)
     expect(text).not.toContain(directory)
