@@ -31,6 +31,8 @@ export type ProviderScanResult = {
 export type DiscoveryContext = {
   home: string
   env: NodeJS.ProcessEnv
+  /** Defaults to `process.platform`; tests pass another OS to check its path shape. */
+  platform?: NodeJS.Platform
 }
 
 export type ProviderSource = SourceDefinition & {
@@ -40,7 +42,12 @@ export type ProviderSource = SourceDefinition & {
   // Counts the files a scan would read, for problem reports.
   countFiles: (root: string) => number
   relatedFiles?: Array<{ label: string; path: string }>
+  // Per-folder counts for problem reports when one source reads several roots.
+  locations?: (root: string) => ProviderLocation[]
 }
+
+/** Counts only; `sessionFolders` and `transcriptFolders` are null where the layout has no session folders. */
+export type ProviderLocation = { label: string; path: string; transcripts: number; unreadable: number; sessionFolders: number | null; transcriptFolders: number | null }
 
 export type ProviderMigration = {
   id: string

@@ -55,6 +55,8 @@ export type UpdateSettings = { enabled: boolean; checkOnStartup: boolean; interv
 export const DEFAULT_UPDATE_SETTINGS: UpdateSettings = { enabled: true, checkOnStartup: true, intervalHours: 6 }
 export type UpdateState = { status: UpdateStatus; version: string | null; progress: number | null; message: string | null; canInstall: boolean; settings: UpdateSettings; lastCheckedAt: string | null; nextCheckAt: string | null }
 export type DiagnosticsPathProbe = { path: string; exists: boolean; kind: 'directory' | 'file' | 'other' | 'missing'; files: number | null; jsonlFiles: number | null; topLevelDirectories: string[]; truncated: boolean; error: string | null }
+/** One folder a multi-root source reads; counts only. */
+export type DiagnosticsSourceLocation = { label: string; path: string; exists: boolean; transcripts: number; unreadable: number; sessionFolders: number | null; transcriptFolders: number | null }
 export type DiagnosticsSource = {
   sourceId: string
   label: string
@@ -67,6 +69,7 @@ export type DiagnosticsSource = {
   matchingFiles: number | null
   fileListingError: string | null
   relatedFiles: Array<{ label: string; path: string; kind: DiagnosticsPathProbe['kind'] }>
+  locations: DiagnosticsSourceLocation[]
   events: number
   includedEvents: number
   firstEventAt: string | null

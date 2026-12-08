@@ -129,15 +129,29 @@ describe('diagnostics collector', () => {
     expectNoLeaks(report, base)
   })
 
-  it.runIf(posixHost)('reports a filesystem error code when a source root cannot be listed', () => {
+  it.runIf(posixHost)('reports unreadable Claude folders and Desktop session counts without failing the listing', () => {
     const { input, home, base } = fixture({ platform: 'linux', homeParent: ['home'] })
     const projects = join(home, '.claude', 'projects')
+    const cowork = join(home, '.config', 'Claude', 'local-agent-mode-sessions', 'account-a', 'org-a')
+    write(join(cowork, 'local_session-a', '.claude', 'projects', 'slug', 'acme-secret-project.jsonl'), '{}\n')
+    mkdirSync(join(cowork, 'local_session-b', 'outputs'), { recursive: true })
     chmodSync(projects, 0o000)
     try {
       const report = collectDiagnostics(input)
       if (process.getuid?.() === 0) return
-      expect(report.sources.find((source) => source.sourceId === 'claude-current-user')).toMatchObject({ rootExists: true, matchingFiles: null, fileListingError: 'EACCES' })
+      const claude = report.sources.find((source) => source.sourceId === 'claude-current-user')!
+      expect(claude).toMatchObject({ rootExists: true, matchingFiles: 1, fileListingError: null })
+      expect(claude.locations).toEqual([
+        { label: 'Claude Desktop Cowork & local chat (default)', path: '~/.config/Claude/local-agent-mode-sessions', exists: true, transcripts: 1, unreadable: 0, sessionFolders: 2, transcriptFolders: 1 },
+        { label: 'Claude Desktop Cowork & local chat (3p)', path: '~/.config/Claude-3p/local-agent-mode-sessions', exists: false, transcripts: 0, unreadable: 0, sessionFolders: 0, transcriptFolders: 0 },
+        { label: 'Claude Code projects (CLI and Desktop Code tab)', path: '~/.claude/projects', exists: true, transcripts: 0, unreadable: 1, sessionFolders: null, transcriptFolders: null }
+      ])
+      const text = formatProblemReport({ summary: 'Claude shows zero', details: '' }, report)
+      expect(text).toContain('Claude Desktop Cowork & local chat (default): ~/.config/Claude/local-agent-mode-sessions · 2 session folders · 1 with .claude/projects · 1 transcripts · 0 unreadable')
+      expect(text).toContain('Claude Code projects (CLI and Desktop Code tab): ~/.claude/projects · 0 transcripts · 1 unreadable')
+      expect(text).toContain('Claude Desktop Cowork & local chat (3p): ~/.config/Claude-3p/local-agent-mode-sessions · missing')
       expectNoLeaks(report, base)
+      expectNoLeaks(text, base)
     } finally {
       chmodSync(projects, 0o755)
     }

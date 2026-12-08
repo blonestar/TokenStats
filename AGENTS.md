@@ -73,7 +73,8 @@
   references to opaque IDs.
 - Current-user scanning covers Codex `${CODEX_HOME:-~/.codex}/sessions` and
   `archived_sessions`, Claude Code
-  `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`, and GitHub Copilot
+  `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`, Claude Desktop session storage,
+  and GitHub Copilot
   `${COPILOT_HOME:-~/.copilot}/session-state`. Copilot also reads allowlisted
   numeric columns of `assistant_usage_events` in `<copilot-home>/session-store.db`
   (read-only) and the opt-in
@@ -89,7 +90,37 @@
   `session_id` or `sessionId`, normalizes its uncached input plus cache reads
   and writes to an inclusive input count, and stores the one-hour cache-write
   count separately. A parser-version change resets Claude cursors and updates
-  existing events. It uses opaque file IDs, not content or paths. Copilot imports
+  existing events. It uses opaque file IDs, not content or paths.
+  The same `claude-current-user` source (label "Claude Code & Desktop") also
+  scans Claude Desktop userData: `CLAUDE_USER_DATA_DIR` when absolute,
+  otherwise the Electron default `Claude` folder (`$XDG_CONFIG_HOME` or
+  `~/.config` on Linux, `~/Library/Application Support` on macOS,
+  `%APPDATA%` on Windows) plus the third-party-inference `Claude-3p` profile
+  (`%LOCALAPPDATA%\Claude-3p` on Windows). Only its
+  `local-agent-mode-sessions` folder (Cowork and local Desktop chat) is
+  scanned, and only `<session storage>/.claude/projects/**/*.jsonl` there, up
+  to six folders deep, without following symlinks. Desktop Code-tab
+  transcripts are written to the regular CLI projects root, so
+  `claude-code-sessions` (metadata and scheduled tasks only) is not scanned.
+  Missing roots are skipped; unreadable (`EACCES`/`EPERM`) folders and files
+  in the CLI or Desktop roots are skipped per entry with one aggregated
+  warning. Desktop file IDs add a root key
+  (`desktop-<default|3p|custom>/local-agent-mode-sessions`) to
+  `opaqueClaudeFileId`; the CLI root keeps its original ID, so no cursor
+  migration or parser-version change was needed. Event IDs are sha256(session
+  ID, message ID), so a transcript in both the CLI and a Desktop root is
+  stored once; Desktop roots are scanned first and the CLI root last. This
+  layout comes from the Claude Desktop 5.11492.5 bundle and anonymized
+  fixtures (`tests/claude-desktop.test.ts`), not yet from real Desktop
+  session files; on the current Fedora host Claude Desktop 5.11492.5 uses
+  `~/.config/Claude` with both folders present, no JSONL anywhere below it,
+  and Code-tab/CLI transcripts in `~/.claude/projects`, while Cowork
+  transcripts remain unverified. A failed source scan, scan worker, or
+  re-import reports only `errorLabel()` from `src/main/error-log.ts` (the
+  error code such as `EACCES`, `SQLITE_CANTOPEN`, `WORKER_EXIT_1`, or else the
+  error type) in the source warning and refresh message, never a path or
+  error message. The scan worker posts a failure as an `ErrorSummary`, which
+  `scan-runner.ts` rebuilds with `errorFromSummary()` for the error log. Copilot imports
   complete OTel `chat` spans when available,
   suppresses the matching session-state fallback by session/model only after
   aggregate token equality. Missing, truncated, rotated, and symlinked OTel paths do not
@@ -150,10 +181,13 @@
   previews of the exact issue body. The main process collects diagnostics via
   `tokenstats:getDiagnostics` (`src/main/diagnostics/collect.ts`, using
   `TokenDatabase.diagnosticsSnapshot()` and each `ProviderSource.countFiles` /
-  `relatedFiles`): app/Electron/Chrome/Node/OS versions, Linux session type
+  `relatedFiles` / optional `locations`): app/Electron/Chrome/Node/OS versions, Linux session type
   (wayland/x11), Electron GPU feature status, locale, time zone,
   per-source status, stored and current parser versions, anonymized roots,
-  matching-file counts or a filesystem error code, event counts and date
+  matching-file counts or a filesystem error code, per-location counts for
+  multi-root sources (Claude: the CLI projects root and each Desktop
+  `local-agent-mode-sessions` root with session folders, folders holding
+  `.claude/projects`, transcripts, and unreadable entries), event counts and date
   range, recent warnings, override variables as booleans only, known
   alternative locations (default Codex/Claude/Copilot folders while an override
   is active, XDG Claude, Linux `~/.config/Claude` and
@@ -361,7 +395,7 @@ readiness.
 ## Verification and handoff
 
 - The current executable checks are `pnpm test`, `pnpm typecheck`, `pnpm build`,
-  `pnpm release:check-version --stable-only -- v0.1.18`,
+  `pnpm release:check-version --stable-only -- v0.1.19`,
   `pnpm package:linux`, and `pnpm package:linux:rpm`. Run `pnpm package:win`
   and `scripts/validate-windows-package.ps1` on a Windows runner; the current
   Fedora host cannot execute that validation. Windows CI run `34980761042`
