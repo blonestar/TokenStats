@@ -56,7 +56,7 @@ describe('Claude Desktop discovery', () => {
     write(join(userData, ...localChat), transcript.replaceAll('desktop-cli-session-a', 'desktop-cli-session-b'))
     write(join(userData, ...codeTabMetadata), transcript.replaceAll('desktop-cli-session-a', 'code-tab-metadata'))
     write(join(directory, 'config', 'projects', 'slug', 'cli.jsonl'), transcript.replaceAll('desktop-cli-session-a', 'cli-session-c'))
-    const [source] = currentSources(join(directory, 'home'), { CLAUDE_CONFIG_DIR: join(directory, 'config'), CLAUDE_USER_DATA_DIR: userData }, 'linux').filter((item) => item.providerId === 'claude')
+    const [source] = currentSources(join(directory, 'home'), { CLAUDE_CONFIG_DIR: join(directory, 'config'), CLAUDE_USER_DATA_DIR: userData }, process.platform).filter((item) => item.providerId === 'claude')
     expect(source.root).toBe(join(directory, 'config', 'projects'))
     expect(source.scan(db, source.root)).toMatchObject({ files: 3, events: 6 })
     expect(source.scan(db, source.root)).toMatchObject({ files: 3, events: 0 })
