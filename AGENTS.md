@@ -192,7 +192,9 @@
   automatic clipboard copy are enabled only after the user checks the
   sharing-consent box, which resets for every new screenshot; when GitHub
   opens with the full report, a consented screenshot is copied for the user
-  to paste.
+  to paste, and the issue body (full or summary) gets a `### Screenshot`
+  placeholder line (`SCREENSHOT_PLACEHOLDER`) because GitHub links cannot
+  carry images.
   The Changelog section renders the root `CHANGELOG.md` (bundled with Vite
   `?raw` and parsed by `src/renderer/src/changelog.ts`) as a per-version
   accordion (only the installed version is expanded by default) with `New`, `Improved`, `Fixed`, `Pricing`, and `Platform` badges.

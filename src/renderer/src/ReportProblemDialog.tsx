@@ -42,7 +42,7 @@ export function ReportProblemDialog({ open, onClose, onCaptureScreenshot }: { op
     }
   }, [open])
 
-  const problem = useMemo(() => ({ summary, details }), [summary, details])
+  const problem = useMemo(() => ({ summary, details, screenshot: Boolean(screenshot) && shareConsent }), [summary, details, screenshot, shareConsent])
   const fullReport = useMemo(() => diagnostics ? formatProblemReport(problem, diagnostics) : '', [problem, diagnostics])
   const link = useMemo(() => diagnostics ? buildIssueLink(problem, diagnostics) : null, [problem, diagnostics])
   const ready = Boolean(link) && summary.trim().length > 0
@@ -56,7 +56,7 @@ export function ReportProblemDialog({ open, onClose, onCaptureScreenshot }: { op
       const copied = await copyFullReport()
       setStatus(copied ? `GitHub opened with a summary. The full report is on your clipboard; paste it into the issue.${screenshotHint}` : `GitHub opened with a summary. Use "Save report as file" and attach the file to the issue.${screenshotHint}`)
     } else if (screenshot && shareConsent && await window.tokenStats.copyScreenshot().catch(() => false)) {
-      setStatus(`GitHub opened in your browser. The screenshot is on your clipboard: click in the issue text and press ${PASTE_SHORTCUT}, then submit the issue.`)
+      setStatus(`GitHub opened in your browser. The screenshot is on your clipboard: in the issue, select the line under "Screenshot" and press ${PASTE_SHORTCUT}, then submit the issue.`)
     } else {
       setStatus('GitHub opened in your browser. Review the issue there and submit it.')
     }
