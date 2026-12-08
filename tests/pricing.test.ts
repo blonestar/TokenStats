@@ -12,6 +12,7 @@ const schema = JSON.parse(readFileSync(join(__dirname, '..', 'pricing', 'api-pri
 const event = (overrides: Partial<Parameters<typeof estimateEventCost>[0]> = {}): Parameters<typeof estimateEventCost>[0] => ({
   sourceId: CODEX_SOURCE_ID,
   model: 'gpt-5.6-sol',
+  occurredAt: '2026-08-12T10:00:00.000Z',
   inputTokens: 100,
   outputTokens: 25,
   cachedInputTokens: 5,
@@ -28,6 +29,15 @@ describe('pricing estimates', () => {
     ] as const
     expect(selectLatestSnapshotForSource(snapshots, 'codex-current-user')?.id).toBe('codex-2026-08')
     expect(selectLatestSnapshotForSource(snapshots, 'unknown-source')).toBeUndefined()
+  })
+
+  it('applies a snapshot only to usage on or after its effective UTC date', () => {
+    const snapshots = [
+      { id: 'promo', sourceIds: ['codex-current-user'], verifiedAt: '2026-09-23', effectiveFrom: null },
+      { id: 'standard', sourceIds: ['codex-current-user'], verifiedAt: '2026-12-08', effectiveFrom: '2026-12-01' }
+    ] as const
+    expect(selectLatestSnapshotForSource(snapshots, 'codex-current-user', undefined, '2026-11-30T23:59:59.999Z')?.id).toBe('promo')
+    expect(selectLatestSnapshotForSource(snapshots, 'codex-current-user', undefined, '2026-12-01T00:00:00.000Z')?.id).toBe('standard')
   })
 
   it('validates the complete pricing catalog against its JSON Schema', () => {
@@ -121,6 +131,22 @@ describe('pricing estimates', () => {
     expect(copilot('mai-code-2', 20)?.amountUsd).toBeCloseTo(0.00009525, 12)
     expect(copilot('mai-code-2-flash', 20)?.amountUsd).toBeCloseTo(0.00000955, 12)
     expect(copilot('gemini-4-carbon', 10)?.snapshotId).toBe('github-copilot-2026-11-12')
+  })
+
+  it('keeps promotional prices for earlier usage and applies the 2026-12-01 standard prices afterwards', () => {
+    const codex = (occurredAt: string) => estimateEventCost(event({ occurredAt }))
+    expect(codex('2026-11-30T23:59:59.000Z')).toEqual({ amountUsd: 0.000882, snapshotId: 'openai-codex-2026-09-23' })
+    expect(codex('2026-12-01T00:00:00.000Z')?.snapshotId).toBe('openai-codex-2026-12-08')
+    expect(codex('2026-12-01T00:00:00.000Z')?.amountUsd).toBeCloseTo(0.0012275, 12)
+    expect(estimateEventCost(event({ occurredAt: '2026-12-01T00:00:00.000Z', inputTokens: 272001, cachedInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 }))?.amountUsd).toBeCloseTo(2.72001, 9)
+    const copilot = (model: string, occurredAt: string) => estimateEventCost(event({ sourceId: 'copilot-current-user', model, occurredAt, inputTokens: 100, cachedInputTokens: 10, outputTokens: 10, reasoningOutputTokens: null }))
+    for (const model of ['gemini-4-argon', 'gemini-4-carbon']) {
+      expect(copilot(model, '2026-11-30T12:00:00.000Z')).toMatchObject({ snapshotId: 'github-copilot-2026-11-12' })
+      expect(copilot(model, '2026-11-30T12:00:00.000Z')?.amountUsd).toBeCloseTo(0.000281, 12)
+      expect(copilot(model, '2026-12-01T12:00:00.000Z')).toMatchObject({ snapshotId: 'github-copilot-2026-12-08' })
+      expect(copilot(model, '2026-12-01T12:00:00.000Z')?.amountUsd).toBeCloseTo(0.000562, 12)
+    }
+    expect(copilot('gpt-5.6-sol', '2026-12-01T12:00:00.000Z')?.snapshotId).toBe('github-copilot-2026-09-08')
   })
 
   it('prices the current Copilot Gemini promotional rate', () => {

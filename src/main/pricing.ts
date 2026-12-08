@@ -25,20 +25,17 @@ type PricingSnapshot = {
   models: PricingModel[]
 }
 type PricingCatalog = { format: string; formatVersion: number; snapshots: PricingSnapshot[] }
-type PricingEvent = Pick<UsageEvent, 'sourceId' | 'model' | 'inputTokens' | 'outputTokens' | 'cachedInputTokens' | 'cacheWriteInputTokens' | 'cacheWriteOneHourInputTokens' | 'reasoningOutputTokens'>
+type PricingEvent = Pick<UsageEvent, 'sourceId' | 'model' | 'occurredAt' | 'inputTokens' | 'outputTokens' | 'cachedInputTokens' | 'cacheWriteInputTokens' | 'cacheWriteOneHourInputTokens' | 'reasoningOutputTokens'>
 type MutableCost = { amountUsd: number; pricedEvents: number; totalEvents: number; snapshotIds: Set<string>; pricingSnapshotIds: Set<string> }
 
 const pricingCatalog = catalog as PricingCatalog
 
 type SnapshotSelection = Pick<PricingSnapshot, 'id' | 'sourceIds' | 'verifiedAt' | 'effectiveFrom'> & { models?: readonly Pick<PricingModel, 'matchIds'>[] }
 
-export function selectLatestSnapshotForSource<T extends SnapshotSelection>(snapshots: readonly T[], sourceId: string, modelId?: string): T | undefined {
-  return snapshots.filter((snapshot) => snapshot.sourceIds.includes(sourceId) && (modelId === undefined || snapshot.models?.some((model) => model.matchIds.includes(modelId)) === true)).sort((left, right) => right.verifiedAt.localeCompare(left.verifiedAt) || (right.effectiveFrom ?? '').localeCompare(left.effectiveFrom ?? '') || right.id.localeCompare(left.id))[0]
-}
-
-function snapshotForSource(sourceId: string, modelId: string): PricingSnapshot | undefined {
-  if (pricingCatalog.format !== 'tokenstats-api-pricing' || pricingCatalog.formatVersion !== 1) return undefined
-  return selectLatestSnapshotForSource(pricingCatalog.snapshots, sourceId, modelId)
+// `occurredAt` is an ISO-8601 UTC timestamp; a snapshot applies from its `effectiveFrom` UTC date onwards.
+export function selectLatestSnapshotForSource<T extends SnapshotSelection>(snapshots: readonly T[], sourceId: string, modelId?: string, occurredAt?: string): T | undefined {
+  const eventDate = occurredAt?.slice(0, 10)
+  return snapshots.filter((snapshot) => snapshot.sourceIds.includes(sourceId) && (modelId === undefined || snapshot.models?.some((model) => model.matchIds.includes(modelId)) === true) && (eventDate === undefined || snapshot.effectiveFrom === null || snapshot.effectiveFrom <= eventDate)).sort((left, right) => right.verifiedAt.localeCompare(left.verifiedAt) || (right.effectiveFrom ?? '').localeCompare(left.effectiveFrom ?? '') || right.id.localeCompare(left.id))[0]
 }
 
 function snapshotInfo(snapshot: PricingSnapshot): PricingSnapshotInfo {
@@ -60,7 +57,8 @@ function modelFor(snapshot: PricingSnapshot, modelId: string): PricingModel | un
 }
 
 function snapshotForEvent(event: PricingEvent): PricingSnapshot | undefined {
-  const snapshot = snapshotForSource(event.sourceId, event.model)
+  if (pricingCatalog.format !== 'tokenstats-api-pricing' || pricingCatalog.formatVersion !== 1) return undefined
+  const snapshot = selectLatestSnapshotForSource(pricingCatalog.snapshots, event.sourceId, event.model, event.occurredAt)
   return snapshot && modelFor(snapshot, event.model) ? snapshot : undefined
 }
 
