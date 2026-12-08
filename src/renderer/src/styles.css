@@ -62,7 +62,7 @@ button { font: inherit; }
 .summary-cost dd { color: #c4e7ff; font-size: 17px; }
 .summary-cost.is-partial dd { color: #f0c57d; }
 .summary-cost.is-none dd { color: #9dafc3; font-size: 13px; }
-.summary-cost > span { display: block; max-width: 220px; margin-top: 3px; color: #9dafc3; font-size: 10px; line-height: 1.25; }
+.summary-cost > span { cursor: help; display: block; max-width: 220px; margin-top: 3px; color: #9dafc3; font-size: 10px; line-height: 1.25; }
 .analytics-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, .85fr); gap: 12px; padding-top: 12px; }
 .analytics-main { display: grid; min-width: 0; align-content: start; gap: 12px; }
 .analytics-main > * { min-width: 0; }

@@ -44,13 +44,26 @@ const tokens = (value: number | null | undefined): number => value ?? 0
 const compact = (value: number | null | undefined): string => compactNumber.format(tokens(value))
 const pricingSnapshotIds = (estimate: CostEstimate): string[] => estimate.pricingSnapshotIds ?? []
 const costText = (estimate: CostEstimate): string => estimate.amountUsd !== null ? usdNumber.format(estimate.amountUsd) : pricingSnapshotIds(estimate).length > 0 ? 'Incomplete token data' : 'No reliable estimate'
-const costCoverageText = (estimate: CostEstimate): string => estimate.coverage === 'complete' ? `${exact(estimate.pricedEvents)} events priced` : estimate.coverage === 'partial' ? `${exact(estimate.pricedEvents)} of ${exact(estimate.totalEvents)} events priced` : pricingSnapshotIds(estimate).length > 0 ? 'Pricing found · token fields incomplete' : 'No priced events'
+const coveragePercent = (estimate: CostEstimate): string => {
+  const share = estimate.totalEvents > 0 ? Math.floor((estimate.pricedEvents / estimate.totalEvents) * 100) : 0
+  return `${Math.max(share, 1)}%`
+}
+const costCoverageText = (estimate: CostEstimate): string => estimate.coverage === 'complete' ? 'All usage priced' : estimate.coverage === 'partial' ? `${coveragePercent(estimate)} of usage priced` : pricingSnapshotIds(estimate).length > 0 ? 'Pricing found · token fields incomplete' : 'No priced usage'
+const costCoverageDetail = (estimate: CostEstimate): string => `${exact(estimate.pricedEvents)} of ${exact(estimate.totalEvents)} events priced`
+const providerLabels: Record<string, string> = { openai: 'OpenAI', anthropic: 'Anthropic', github: 'GitHub' }
 const pricingSourceText = (data: Dashboard, estimate: CostEstimate): string => {
   const snapshotIds = estimate.snapshotIds.length > 0 ? estimate.snapshotIds : pricingSnapshotIds(estimate)
-  const snapshots = snapshotIds.length === 0 ? [] : data.pricingSnapshots.filter((snapshot) => snapshotIds.includes(snapshot.id))
-  return snapshots.length === 0 ? 'No matching pricing snapshot' : snapshots.map((snapshot) => `${snapshot.provider} · checked ${snapshot.verifiedAt}`).join(' · ')
+  const latestByProvider = new Map<string, string>()
+  for (const snapshot of data.pricingSnapshots) {
+    if (!snapshotIds.includes(snapshot.id)) continue
+    const current = latestByProvider.get(snapshot.provider)
+    if (current === undefined || snapshot.verifiedAt > current) latestByProvider.set(snapshot.provider, snapshot.verifiedAt)
+  }
+  if (latestByProvider.size === 0) return 'No matching pricing snapshot'
+  const providers = [...latestByProvider].map(([provider, verifiedAt]) => `${providerLabels[provider] ?? provider} (${verifiedAt})`).sort()
+  return `Pricing checked: ${providers.join(', ')}`
 }
-const costTitle = (estimate: CostEstimate, data: Dashboard): string => `${costText(estimate)} · ${costCoverageText(estimate)} · ${pricingSourceText(data, estimate)} · estimated API-equivalent cost, not a bill`
+const costTitle = (estimate: CostEstimate, data: Dashboard): string => [costText(estimate), costCoverageDetail(estimate), pricingSourceText(data, estimate), 'Estimated API-equivalent cost, not a bill'].join('\n')
 const dayKey = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const seriesKey = (sourceId: string, model: string): string => `${sourceId}\u0000${model}`
 const seriesColor = (index: number): string => chartPalette[index] ?? `hsl(${Math.round((index * 137.508) % 360)} 76% 62%)`
@@ -443,7 +456,7 @@ function DashboardView({ data, chartType, setChartType }: { data: Dashboard; cha
   const barOptions = chartOptions as ChartOptions<'bar'>
 
   return <>
-    <section className="summary" aria-labelledby="period-summary"><div><p className="section-kicker" id="period-summary">Reported total</p><strong>{exact(data.totals.totalTokens)}</strong><span>tokens</span><p className="range-label">{humanRange(data)} <span aria-label="Reported tokens; cached input may be included">· reported tokens · cached input may be included</span></p></div><dl><div><dt>Events</dt><dd>{exact(data.eventCount)}</dd></div><div><dt>Sessions</dt><dd>{exact(data.sessionCount)}</dd></div><div><dt>Active days</dt><dd>{exact(data.activeDayCount)}</dd></div><div className={`summary-cost is-${data.estimatedCost.coverage}`}><dt>Est. API-equivalent cost</dt><dd title={costTitle(data.estimatedCost, data)}>{costText(data.estimatedCost)}</dd><span>{costCoverageText(data.estimatedCost)} · {pricingSourceText(data, data.estimatedCost)}</span></div></dl></section>
+    <section className="summary" aria-labelledby="period-summary"><div><p className="section-kicker" id="period-summary">Reported total</p><strong>{exact(data.totals.totalTokens)}</strong><span>tokens</span><p className="range-label">{humanRange(data)} <span aria-label="Reported tokens; cached input may be included">· reported tokens · cached input may be included</span></p></div><dl><div><dt>Events</dt><dd>{exact(data.eventCount)}</dd></div><div><dt>Sessions</dt><dd>{exact(data.sessionCount)}</dd></div><div><dt>Active days</dt><dd>{exact(data.activeDayCount)}</dd></div><div className={`summary-cost is-${data.estimatedCost.coverage}`}><dt>Est. API-equivalent cost</dt><dd title={costTitle(data.estimatedCost, data)}>{costText(data.estimatedCost)}</dd><span title={costTitle(data.estimatedCost, data)}>{costCoverageText(data.estimatedCost)}</span></div></dl></section>
     <section className="analytics-grid">
       <div className="analytics-main">
         <article className="chart-panel"><div className="panel-heading"><div><p className="section-kicker">Usage by model</p><h2>Token activity</h2></div><div className="segmented-control chart-toggle" aria-label="Chart type"><button onClick={() => setChartType('line')} aria-pressed={chartType === 'line'}>Line</button><button onClick={() => setChartType('bar')} aria-pressed={chartType === 'bar'}>Bars</button><button onClick={() => setChartType('pie')} aria-pressed={chartType === 'pie'}>Pie</button></div></div><div className={`chart-frame${chartType === 'pie' ? ' pie-chart-frame' : ''}`} role="img" aria-label={`Token activity by model for ${humanRange(data)}. The model breakdown below provides the exact values.`}>{chartType === 'line' ? <Line data={lineChartData} options={lineOptions} /> : chartType === 'bar' ? <Bar data={barChartData} options={barOptions} /> : <Pie data={pieChartData} options={pieOptions} />}</div></article>
