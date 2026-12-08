@@ -39,8 +39,9 @@ credentials, and raw logs are not stored.
   names), and open a prefilled GitHub issue in the default browser or copy
   the issue link for another browser; long reports can be copied or saved as
   a file. A small log of critical failures (error type, code, and code
-  location only; at most 30 entries) is included. Nothing is sent
-  automatically.
+  location only; at most 30 entries) is included. An optional full-page dashboard
+  screenshot can be copied or saved after you agree to share it. Nothing is
+  sent automatically, and submitting requires a free GitHub account.
 - Incremental imports and Settings reset with a verified SQLite backup.
 - Startup and background scans run in a worker thread with a small progress
   bubble, plus persisted local data auto-refresh in Settings (enabled by

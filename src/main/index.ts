@@ -19,6 +19,9 @@ import { createUpdateController, initialUpdateState, isLinuxAppImageUpdateSuppor
 export { sourceRoot } from './providers/discovery'
 export { currentSources, scanAllSources } from './scan'
 const MAX_REPORT_BYTES = 1024 * 1024
+const SCREENSHOT_PREVIEW_WIDTH = 640
+const SCREENSHOT_MAX_HEIGHT = 8000
+let screenshot: Electron.NativeImage | undefined
 
 let database: TokenDatabase | undefined
 let errorLog: ErrorLog | undefined
@@ -365,17 +368,69 @@ function displaySession(): string {
   return kind && /^[a-z0-9-]{1,20}$/.test(kind) ? kind : process.env.WAYLAND_DISPLAY ? 'wayland' : process.env.DISPLAY ? 'x11' : 'unknown'
 }
 
-async function saveProblemReport(text: unknown): Promise<SaveReportResult> {
-  if (typeof text !== 'string' || text.length === 0 || Buffer.byteLength(text) > MAX_REPORT_BYTES) return { ok: false, error: 'The report could not be saved.' }
-  const options = { title: 'Save problem report', defaultPath: join(app.getPath('downloads'), `tokenstats-report-${new Date().toISOString().slice(0, 10)}.md`), filters: [{ name: 'Markdown', extensions: ['md'] }, { name: 'Text', extensions: ['txt'] }] }
+async function saveWithDialog(title: string, fileName: string, filters: Electron.FileFilter[], data: string | Buffer): Promise<SaveReportResult> {
+  const options = { title, defaultPath: join(app.getPath('downloads'), fileName), filters }
   try {
     const result = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options)
     if (result.canceled || !result.filePath) return { ok: false, cancelled: true }
-    await writeFile(result.filePath, text, 'utf8')
+    await writeFile(result.filePath, data)
     return { ok: true }
   } catch {
-    return { ok: false, error: 'The report could not be saved.' }
+    return { ok: false, error: 'The file could not be saved.' }
   }
+}
+
+const reportDate = (): string => new Date().toISOString().slice(0, 10)
+
+async function saveProblemReport(text: unknown): Promise<SaveReportResult> {
+  if (typeof text !== 'string' || text.length === 0 || Buffer.byteLength(text) > MAX_REPORT_BYTES) return { ok: false, error: 'The report could not be saved.' }
+  return saveWithDialog('Save problem report', `tokenstats-report-${reportDate()}.md`, [{ name: 'Markdown', extensions: ['md'] }, { name: 'Text', extensions: ['txt'] }], text)
+}
+
+// The full-size screenshot stays in the main process; the renderer only receives a small preview.
+// Captures the whole scrollable page, not only the visible part, through the
+// Chrome DevTools protocol; falls back to the visible part when the debugger
+// is unavailable (for example while DevTools is attached).
+async function captureFullPage(contents: Electron.WebContents): Promise<Electron.NativeImage> {
+  const debuggerApi = contents.debugger
+  const attached = debuggerApi.isAttached()
+  try {
+    if (!attached) debuggerApi.attach('1.3')
+    const metrics = await debuggerApi.sendCommand('Page.getLayoutMetrics') as { cssContentSize: { width: number; height: number } }
+    const width = Math.ceil(metrics.cssContentSize.width)
+    const height = Math.min(Math.ceil(metrics.cssContentSize.height), SCREENSHOT_MAX_HEIGHT)
+    const shot = await debuggerApi.sendCommand('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 } }) as { data: string }
+    const image = nativeImage.createFromBuffer(Buffer.from(shot.data, 'base64'))
+    if (!image.isEmpty()) return image
+  } catch {
+    // Fall back to the visible part below.
+  } finally {
+    if (!attached && debuggerApi.isAttached()) debuggerApi.detach()
+  }
+  return contents.capturePage()
+}
+
+async function captureWindow(): Promise<string | null> {
+  if (!mainWindow) return null
+  try {
+    const image = await captureFullPage(mainWindow.webContents)
+    if (image.isEmpty()) return null
+    screenshot = image
+    return image.resize({ width: Math.min(SCREENSHOT_PREVIEW_WIDTH, image.getSize().width) }).toDataURL()
+  } catch {
+    return null
+  }
+}
+
+function copyScreenshot(): boolean {
+  if (!screenshot) return false
+  clipboard.writeImage(screenshot)
+  return true
+}
+
+function saveScreenshot(): Promise<SaveReportResult> {
+  if (!screenshot) return Promise.resolve({ ok: false, error: 'Take a screenshot first.' })
+  return saveWithDialog('Save screenshot', `tokenstats-screenshot-${reportDate()}.png`, [{ name: 'PNG image', extensions: ['png'] }], screenshot.toPNG())
 }
 
 // The monitor observes uncaught exceptions without replacing Electron's default handling.
@@ -440,6 +495,10 @@ app.whenReady().then(() => {
   ipcMain.handle('tokenstats:getDiagnostics', diagnostics)
   ipcMain.handle('tokenstats:saveProblemReport', (_event, text: unknown) => saveProblemReport(text))
   ipcMain.handle('tokenstats:copyToClipboard', (_event, text: unknown) => copyToClipboard(text))
+  ipcMain.handle('tokenstats:captureWindow', captureWindow)
+  ipcMain.handle('tokenstats:copyScreenshot', copyScreenshot)
+  ipcMain.handle('tokenstats:saveScreenshot', saveScreenshot)
+  ipcMain.handle('tokenstats:discardScreenshot', () => { screenshot = undefined })
   ipcMain.handle('tokenstats:installUpdate', () => updateController?.installUpdate() ?? initialUpdateState)
 
   updateController = createUpdateController({

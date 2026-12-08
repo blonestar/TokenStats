@@ -19,9 +19,22 @@ const mocks = vi.hoisted(() => {
     on: vi.fn((event: string, callback: () => void) => { if (event === 'before-quit') beforeQuit = callback }),
     quit: vi.fn()
   }
+  const fakeCapture = {
+    isEmpty: () => false,
+    getSize: () => ({ width: 1200, height: 800 }),
+    resize: vi.fn(() => ({ toDataURL: () => 'data:image/png;base64,PREVIEW' })),
+    toPNG: () => Buffer.from('PNGBYTES')
+  }
+  const fakeDebugger = {
+    attached: false,
+    isAttached: vi.fn(() => fakeDebugger.attached),
+    attach: vi.fn(() => { fakeDebugger.attached = true }),
+    detach: vi.fn(() => { fakeDebugger.attached = false }),
+    sendCommand: vi.fn(async (method: string, params?: { clip?: { height: number } }) => method === 'Page.getLayoutMetrics' ? { cssContentSize: { width: 1200, height: 20000 } } : { data: Buffer.from(`FULL:${params?.clip?.height}`).toString('base64') })
+  }
   class FakeBrowserWindow {
     static getAllWindows = vi.fn(() => [])
-    webContents = { setWindowOpenHandler: vi.fn(), on: vi.fn(), getZoomFactor: vi.fn(() => 1), setZoomFactor: vi.fn(), loadURL: vi.fn(), loadFile: vi.fn(), send: vi.fn() }
+    webContents = { setWindowOpenHandler: vi.fn(), on: vi.fn(), getZoomFactor: vi.fn(() => 1), setZoomFactor: vi.fn(), loadURL: vi.fn(), loadFile: vi.fn(), send: vi.fn(), capturePage: vi.fn(async () => fakeCapture), debugger: fakeDebugger }
     constructor() { windows.push(this) }
     setMenuBarVisibility = vi.fn()
     on = vi.fn()
@@ -41,7 +54,7 @@ const mocks = vi.hoisted(() => {
     destroy = vi.fn()
   }
   const autoUpdater = { autoDownload: true, autoInstallOnAppQuit: true, on: vi.fn(() => autoUpdater), checkForUpdates: vi.fn(async () => undefined), downloadUpdate: vi.fn(async () => undefined), quitAndInstall: vi.fn() }
-  return { app, windows, beforeQuit: () => beforeQuit?.(), dialog: { showMessageBox: vi.fn(), showSaveDialog: vi.fn() }, clipboard: { writeText: vi.fn() }, shell: { openExternal: vi.fn() }, handlers, ipcMain: { handle: vi.fn((channel: string, handler: (...args: never[]) => unknown) => handlers.set(channel, handler)) }, BrowserWindow: FakeBrowserWindow, Tray: FakeTray, Menu: { buildFromTemplate: vi.fn((template: unknown) => ({ template })) }, nativeImage: { createFromPath: vi.fn((path: string) => ({ path })) }, autoUpdater }
+  return { app, windows, beforeQuit: () => beforeQuit?.(), dialog: { showMessageBox: vi.fn(), showSaveDialog: vi.fn() }, clipboard: { writeText: vi.fn(), writeImage: vi.fn() }, shell: { openExternal: vi.fn() }, handlers, ipcMain: { handle: vi.fn((channel: string, handler: (...args: never[]) => unknown) => handlers.set(channel, handler)) }, BrowserWindow: FakeBrowserWindow, Tray: FakeTray, Menu: { buildFromTemplate: vi.fn((template: unknown) => ({ template })) }, nativeImage: { createFromPath: vi.fn((path: string) => ({ path })), createFromBuffer: vi.fn((buffer: Buffer) => ({ ...fakeCapture, toPNG: () => buffer })) }, fakeDebugger, autoUpdater }
 })
 
 vi.mock('../src/main/scan-runner', () => import('./support/in-process-scan'))
@@ -107,6 +120,31 @@ describe('main-process problem report IPC', () => {
     expect(await save({}, 42)).toMatchObject({ ok: false })
     expect(await save({}, 'x'.repeat(1024 * 1024 + 1))).toMatchObject({ ok: false })
     expect(mocks.dialog.showSaveDialog.mock.calls.length).toBe(calls)
+  })
+
+  it('captures the full page (falling back to the visible part) and copies or saves only the last screenshot', async () => {
+    const copyShot = mocks.handlers.get('tokenstats:copyScreenshot') as () => boolean
+    const saveShot = mocks.handlers.get('tokenstats:saveScreenshot') as () => Promise<unknown>
+    const capture = mocks.handlers.get('tokenstats:captureWindow') as () => Promise<string | null>
+    const discard = mocks.handlers.get('tokenstats:discardScreenshot') as () => void
+    discard()
+    expect(copyShot()).toBe(false)
+    expect(await saveShot()).toMatchObject({ ok: false })
+    expect(await capture()).toBe('data:image/png;base64,PREVIEW')
+    expect(copyShot()).toBe(true)
+    expect(mocks.clipboard.writeImage).toHaveBeenCalledTimes(1)
+    const file = join(directory, 'shot.png')
+    mocks.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: file })
+    expect(await saveShot()).toEqual({ ok: true })
+    expect(readFileSync(file, 'utf8')).toBe('FULL:8000')
+    expect(mocks.fakeDebugger.attached).toBe(false)
+    mocks.fakeDebugger.sendCommand.mockRejectedValueOnce(new Error('busy'))
+    expect(await capture()).toBe('data:image/png;base64,PREVIEW')
+    mocks.dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: file })
+    expect(await saveShot()).toEqual({ ok: true })
+    expect(readFileSync(file, 'utf8')).toBe('PNGBYTES')
+    discard()
+    expect(copyShot()).toBe(false)
   })
 
   it('copies only bounded text to the clipboard', () => {

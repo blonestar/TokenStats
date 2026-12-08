@@ -1,6 +1,7 @@
 import { PROJECT_URL, type DiagnosticsPathProbe, type DiagnosticsReport, type DiagnosticsSource, type ErrorLogEntry } from './contracts'
 
-export type ProblemDescription = { summary: string; details: string }
+/** `screenshot` adds a placeholder where the user pastes the consented screenshot; GitHub links cannot carry images. */
+export type ProblemDescription = { summary: string; details: string; screenshot?: boolean }
 export type IssueLink = { url: string; mode: 'full' | 'summary'; truncatedDescription: boolean }
 
 export const ISSUE_URL_PATH = '/issues/new'
@@ -86,9 +87,12 @@ function descriptionSection(problem: ProblemDescription): string {
     problem.summary.trim() || '_Not provided._',
     '',
     '### Steps, expected and actual behavior',
-    problem.details.trim() || '_Not provided._'
+    problem.details.trim() || '_Not provided._',
+    ...(problem.screenshot ? ['', '### Screenshot', SCREENSHOT_PLACEHOLDER] : [])
   ].join('\n')
 }
+
+export const SCREENSHOT_PLACEHOLDER = '_Replace this line with the TokenStats screenshot: select it and press Ctrl+V (⌘V on macOS). If the clipboard holds the report instead, click "Copy screenshot" in TokenStats first._'
 
 const fenced = (text: string): string => ['```text', text, '```'].join('\n')
 
@@ -125,7 +129,7 @@ export function buildIssueLink(problem: ProblemDescription, report: DiagnosticsR
   if (full.length <= maxLength) return { url: full, mode: 'full', truncatedDescription: false }
   const summary = (limit: number): string => {
     const cut = (text: string): string => textLength(text) > limit ? `${cutText(text, limit)}… (shortened; see the full report)` : text
-    return issueUrl(title, formatProblemSummary({ summary: cut(problem.summary), details: cut(problem.details) }, report))
+    return issueUrl(title, formatProblemSummary({ ...problem, summary: cut(problem.summary), details: cut(problem.details) }, report))
   }
   const longest = Math.max(textLength(problem.summary), textLength(problem.details))
   if (summary(longest).length <= maxLength) return { url: summary(longest), mode: 'summary', truncatedDescription: false }

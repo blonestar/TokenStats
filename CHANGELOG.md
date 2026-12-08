@@ -11,6 +11,8 @@ match `package.json`; the test suite and release workflow enforce this.
 - The report lists the app, Electron, and OS versions, the Linux session type (Wayland or X11), whether GPU acceleration is active, each source's status, parser version, anonymized folder, file and event counts, recent scan results, and known Claude Desktop folders. It never contains prompts, responses, file contents, file or project names, environment variable values, or your OS user name.
 - Copy the full report or save it as a file when it is too long for a GitHub link.
 - Copy the prefilled issue link to open it in a browser other than the default one.
+- Optionally take a full-page screenshot of the dashboard from the report dialog, preview it, and copy or save it. It is never attached automatically, and you must first confirm that you agree to share it; then, when GitHub opens, the screenshot is on your clipboard, and the issue has a Screenshot section that shows where to paste it.
+- The report dialog notes that submitting an issue requires a free GitHub account.
 - TokenStats keeps a small log of critical failures (source scan errors, scan worker and reset failures, main-process exceptions, and renderer or GPU process crashes) and adds it to the report. Each entry keeps only the error type, code, and code location, never the message; a repeated failure updates one entry, and the log never holds more than 30 entries.
 
 ## [0.1.17] - 2026-12-08

@@ -310,6 +310,18 @@ function App(): React.JSX.Element {
   const toggleSourceIncluded = (sourceId: string): Promise<void> => sourceSettingsAction({ ...sourceSettings, excludedSourceIds: toggleId(sourceSettings.excludedSourceIds, sourceId) })
   const toggleSourceVisible = (sourceId: string): Promise<void> => sourceSettingsAction({ ...sourceSettings, hiddenSourceIds: toggleId(sourceSettings.hiddenSourceIds, sourceId) })
 
+  // The report dialog hides itself while capturing; from Settings the dashboard is shown until its charts finish animating.
+  const captureDashboard = async (): Promise<string | null> => {
+    const previous = view
+    if (previous !== 'dashboard') setView('dashboard')
+    await new Promise((resolve) => setTimeout(resolve, previous === 'dashboard' ? 200 : 1300))
+    try {
+      return await window.tokenStats.captureWindow()
+    } finally {
+      if (previous !== 'dashboard') setView(previous)
+    }
+  }
+
   if (!data && loading) return <main className="initial-loading" aria-busy="true" />
   if (!data) return <main className="loading" role="alert">Dashboard data is unavailable.</main>
 
@@ -352,7 +364,7 @@ function App(): React.JSX.Element {
     </>}
     {view === 'dashboard' && <SourceFooter sources={visibleSources} excludedSourceIds={sourceSettings.excludedSourceIds} onToggle={(sourceId) => toggleSourceIncluded(sourceId).catch(() => setError('Source settings could not be saved.'))} />}
     {resetting && <ScanOverlay />}
-    <ReportProblemDialog open={reportOpen} onClose={() => setReportOpen(false)} />
+    <ReportProblemDialog open={reportOpen} onClose={() => setReportOpen(false)} onCaptureScreenshot={captureDashboard} />
     <RefreshBubble refreshing={scanning && !resetting && scanState.reason !== 'automatic'} refreshed={refreshedAt !== null} />
   </main>
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isAllowedExternalUrl } from '../src/main/external-links'
 import type { DiagnosticsReport, DiagnosticsSource } from '../src/shared/contracts'
-import { buildIssueLink, formatProblemReport, MAX_ISSUE_URL_LENGTH, problemTitle } from '../src/shared/problem-report'
+import { buildIssueLink, formatProblemReport, MAX_ISSUE_URL_LENGTH, problemTitle, SCREENSHOT_PLACEHOLDER } from '../src/shared/problem-report'
 
 const source = (sourceId: string, label: string): DiagnosticsSource => ({ sourceId, label, status: 'not found', storedParserVersion: null, currentParserVersion: `${sourceId}-v1`, lastSuccessfulScan: null, root: `~/.${sourceId}`, rootExists: false, matchingFiles: 0, fileListingError: null, relatedFiles: [], events: 0, includedEvents: 0, firstEventAt: null, lastEventAt: null, recentRunWarnings: 0, envOverrides: {} })
 
@@ -51,6 +51,16 @@ describe('problem report', () => {
     expect(url.searchParams.get('labels')).toBe('bug')
     expect(body(link.url)).toBe(formatProblemReport(problem, report()))
     expect(isAllowedExternalUrl(link.url)).toBe(true)
+  })
+
+  it('adds a screenshot placeholder only for a consented screenshot, in both link modes', () => {
+    expect(formatProblemReport({ summary: 'Zero usage', details: '' }, report())).not.toContain('### Screenshot')
+    const full = buildIssueLink({ summary: 'Zero usage', details: '', screenshot: true }, report())
+    expect(full.mode).toBe('full')
+    expect(body(full.url)).toContain(`### Screenshot\n${SCREENSHOT_PLACEHOLDER}`)
+    const summary = buildIssueLink({ summary: 'Zero usage', details: '', screenshot: true }, report(200))
+    expect(summary.mode).toBe('summary')
+    expect(body(summary.url)).toContain(SCREENSHOT_PLACEHOLDER)
   })
 
   it('falls back to a summary when the full report would exceed the URL limit', () => {

@@ -106,6 +106,11 @@ export interface TokenStatsApi {
   getDiagnostics(): Promise<DiagnosticsReport>
   saveProblemReport(text: string): Promise<SaveReportResult>
   copyToClipboard(text: string): Promise<boolean>
+  // Captures the TokenStats window and returns a small PNG data URL preview, or null when capture fails.
+  captureWindow(): Promise<string | null>
+  copyScreenshot(): Promise<boolean>
+  saveScreenshot(): Promise<SaveReportResult>
+  discardScreenshot(): Promise<void>
   onScanState(listener: (state: ScanState) => void): () => void
   onScanComplete(listener: (result: ScanResult) => void): () => void
   onUpdateState(listener: (state: UpdateState) => void): () => void
