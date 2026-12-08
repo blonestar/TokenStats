@@ -4,6 +4,15 @@ User-facing changes in each TokenStats release. Entries are grouped under
 `New`, `Improved`, `Fixed`, `Pricing`, and `Platform`. The newest version must
 match `package.json`; the test suite and release workflow enforce this.
 
+## [0.1.15] - 2026-12-08
+
+### Improved
+- The Cache usage and Token breakdown sections sit directly below the chart in a more compact style, and the model breakdown fills the height beside them.
+
+### Fixed
+- The chart panel no longer stretches with a long model list and leaves empty space below the chart.
+- Dashboard panels no longer overlap when the window is narrowed.
+
 ## [0.1.14] - 2026-12-08
 
 ### New

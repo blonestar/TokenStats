@@ -66,7 +66,7 @@ pnpm dev
 pnpm test
 pnpm typecheck
 pnpm build
-pnpm release:check-version --stable-only -- v0.1.14
+pnpm release:check-version --stable-only -- v0.1.15
 pnpm package:linux
 pnpm package:linux:rpm
 # Run on a Windows runner for the NSIS installer:
@@ -79,7 +79,7 @@ click-to-update flow. On Fedora, the RPM build creates a normal
 system-installable package:
 
 ```bash
-sudo dnf install ./dist/TokenStats-0.1.14-linux-x86_64.rpm
+sudo dnf install ./dist/TokenStats-0.1.15-linux-x86_64.rpm
 ```
 
 After installation, TokenStats appears in the desktop application menu under

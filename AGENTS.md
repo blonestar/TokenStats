@@ -89,7 +89,9 @@
   `thisWeek`, `lastWeek`, `thisMonth`, `lastMonth`, `last6Months`, or a validated
   custom inclusive `YYYY-MM-DD` date range; long custom ranges group trends by
   month, short ranges by day, and single-day ranges by hour, all in the current
-  OS user's local timezone. The dashboard's Cache usage section reports the
+  OS user's local timezone. The analytics grid shows the chart, Cache usage, and Token breakdown
+  panels stacked in the left column and the model breakdown in the right
+  column, stretched to the left column's height. The dashboard's Cache usage section reports the
   cache hit rate (cache reads divided by inclusive input), cache read/write
   tokens with the Claude one-hour write share, and an estimated cost split by
   token type with cache savings against the plain input rate; the split comes
@@ -281,7 +283,7 @@ readiness.
 ## Verification and handoff
 
 - The current executable checks are `pnpm test`, `pnpm typecheck`, `pnpm build`,
-  `pnpm release:check-version --stable-only -- v0.1.14`,
+  `pnpm release:check-version --stable-only -- v0.1.15`,
   `pnpm package:linux`, and `pnpm package:linux:rpm`. Run `pnpm package:win`
   and `scripts/validate-windows-package.ps1` on a Windows runner; the current
   Fedora host cannot execute that validation. Windows CI run `34980761042`
