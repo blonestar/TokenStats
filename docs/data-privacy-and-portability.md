@@ -20,13 +20,16 @@ schema version 3 completes the compatible storage transition, schema version 4
 adds a non-content inclusion flag, and schema version 5 stores non-content OTel
 file metadata. Schema version 6 adds only a non-content provider-migration
 ledger, schema version 7 adds a non-content one-hour cache-write token
-count, and schema version 8 adds a `(source_id, session_id)` index. The registered `claude-file-identifiers@1` migration converts any
+count, schema version 8 adds a `(source_id, session_id)` index, and schema
+version 9 adds a non-content `supplemental` flag and web-search request count. The registered `claude-file-identifiers@1` migration converts any
 legacy Claude file references to opaque IDs. Claude imports assistant-message
-usage only, normalizes uncached input, cache-read, and cache-write counts to
-the inclusive input total, stores the one-hour cache-write count separately,
-and stores no content or project/file path. Its `claude-jsonl-v4` parser
-version resets Claude cursors and safely updates already imported events with
-the corrected input and cache breakdown. The
+usage and the per-model numbers of `cost-state` session totals only,
+normalizes uncached input, cache-read, and cache-write counts to the inclusive
+input total, stores the one-hour cache-write and thinking counts separately,
+and stores no content or project/file path. Its `claude-jsonl-v5` parser
+version resets Claude cursors and updates already imported events in place;
+the `claude-inclusive-input@1` migration first creates and verifies a local
+backup, then converts pre-v4 rows to inclusive input (`docs/claude-usage.md`). The
 `codex-jsonl-v4` parser keys Codex rows by thread ID and derives event IDs
 from response IDs or usage tuples, never from paths, offsets, or content. Its
 `codex-thread-keys@1` migration first creates and verifies a local backup,

@@ -67,10 +67,13 @@
   used for safe fallback reconciliation. Schema version 6 adds the
   provider-migration ledger; schema version 7 adds the non-content Claude
   one-hour cache-write token count; schema version 8 adds a
-  `(source_id, session_id)` index. A provider migration may declare
+  `(source_id, session_id)` index; schema version 9 adds the non-content
+  `supplemental` flag and `web_search_requests` count. A provider migration may declare
   `requiresBackup`; the backup is verified before the migration runs. The registered
   `claude-file-identifiers@1` migration converts any legacy Claude file
-  references to opaque IDs.
+  references to opaque IDs; `claude-inclusive-input@1` (with a verified
+  backup) converts `claude-jsonl-v1`–`v3` rows whose total still equals the
+  four-way sum to inclusive input.
 - Current-user scanning covers Codex `${CODEX_HOME:-~/.codex}/sessions` and
   `archived_sessions`, Claude Code
   `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`, Claude Desktop session storage,
@@ -86,11 +89,23 @@
   covering the most input+output tokens wins (`docs/copilot-usage.md`,
   `tests/copilot-usage.test.ts`). The source reports `healthy` unless a session
   only has output-only data (`session-state fallback`).
-  Claude's `claude-jsonl-v4` parser accepts assistant-message usage with either
-  `session_id` or `sessionId`, normalizes its uncached input plus cache reads
-  and writes to an inclusive input count, and stores the one-hour cache-write
-  count separately. A parser-version change resets Claude cursors and updates
-  existing events. It uses opaque file IDs, not content or paths.
+  Claude's `claude-jsonl-v5` parser (`src/main/claude.ts`, described in
+  `docs/claude-usage.md`) reads assistant-message usage, preferring `sessionId`
+  over `session_id`, normalizes its uncached input plus cache reads and writes
+  to an inclusive input count, stores the one-hour cache-write count
+  separately, and maps `output_tokens_details.thinking_tokens` to reasoning
+  output (not added to the total). Event IDs come from `message.id` alone;
+  repeated lines and copies merge field-wise (largest value, earliest time),
+  and rows stored under the v4 session/message ID are moved to the new ID.
+  `src/main/claude-session-totals.ts` adds `cost-state` session-total usage
+  that the stored transcript events do not cover (compaction and background
+  calls) as `supplemental` events: a per-counter running maximum of the
+  cumulative total minus stored transcript usage up to the record's preceding
+  timestamp, written only as increases. The dashboard model rows report
+  `supplementalTokens` as "not in transcript"; a supplemental event of a tiered
+  model is priced only within the lowest tier. Web search requests are stored
+  but not priced. A parser-version change resets Claude cursors and updates
+  existing events in place. It uses opaque file IDs, not content or paths.
   The same `claude-current-user` source (label "Claude Code & Desktop") also
   scans Claude Desktop userData: `CLAUDE_USER_DATA_DIR` when absolute,
   otherwise the Electron default `Claude` folder (`$XDG_CONFIG_HOME` or
@@ -106,10 +121,10 @@
   in the CLI or Desktop roots are skipped per entry with one aggregated
   warning. Desktop file IDs add a root key
   (`desktop-<default|3p|custom>/local-agent-mode-sessions`) to
-  `opaqueClaudeFileId`; the CLI root keeps its original ID, so no cursor
-  migration or parser-version change was needed. Event IDs are sha256(session
-  ID, message ID), so a transcript in both the CLI and a Desktop root is
-  stored once; Desktop roots are scanned first and the CLI root last. This
+  `opaqueClaudeFileId`; the CLI root keeps its original ID. Event IDs come
+  from the message ID, so a transcript in both the CLI and a Desktop root is
+  stored once; session totals are reconciled once after every file of every
+  root is scanned. This
   layout comes from the Claude Desktop 5.11492.5 bundle and anonymized
   fixtures (`tests/claude-desktop.test.ts`), not yet from real Desktop
   session files; on the current Fedora host Claude Desktop 5.11492.5 uses
@@ -395,7 +410,7 @@ readiness.
 ## Verification and handoff
 
 - The current executable checks are `pnpm test`, `pnpm typecheck`, `pnpm build`,
-  `pnpm release:check-version --stable-only -- v0.1.19`,
+  `pnpm release:check-version --stable-only -- v0.1.20`,
   `pnpm package:linux`, and `pnpm package:linux:rpm`. Run `pnpm package:win`
   and `scripts/validate-windows-package.ps1` on a Windows runner; the current
   Fedora host cannot execute that validation. Windows CI run `34980761042`
@@ -439,6 +454,17 @@ readiness.
   `tests/problem-report.test.ts` (formatting, encoding, URL length fallback),
   `tests/error-log.test.ts` (sanitized summaries, merging, size bound),
   `tests/external-links.test.ts`, and `tests/diagnostics-ipc.test.ts`.
+- `tests/claude-v5.test.ts` covers Claude repeated lines, thinking tokens,
+  message IDs across sessions and the v4 re-key, differing
+  `sessionId`/`session_id`, session-total remainders (compaction, side calls,
+  subagents, deleted files, `[1m]` model keys, sessions without totals,
+  idempotent rescans), tiered pricing of supplemental events, and the
+  `claude-inclusive-input@1` migration.
+- A read-only reconciliation on the current Fedora host ran `claude-jsonl-v5`
+  against a copy of the live database: supplemental usage matched an
+  independent raw-file computation for all 57 session/model pairs (Opus
+  1.52M uncached input and 33.06M cache read; Haiku 244K input), and
+  transcript totals matched except for two sessions still being written.
 - Source visibility/inclusion settings persistence/validation, their
   dashboard and tray filtering, and the source-settings IPC are covered by
   `tests/source-settings.test.ts` and `tests/window-tray.test.ts`.

@@ -6,9 +6,10 @@ import type { Warning } from '../shared/contracts'
 import type { IngestionStore, ProviderLocation, ProviderMigration, SourceDefinition, UsageEvent } from './ingestion/contracts'
 import type { ProviderModule } from './providers/contracts'
 import { sourceRoot } from './providers/discovery'
+import { parseCostState, reconcileSessionTotals, type SessionTotals } from './claude-session-totals'
 
 const SOURCE_ID = 'claude-current-user'
-const PARSER_VERSION = 'claude-jsonl-v4'
+const PARSER_VERSION = 'claude-jsonl-v5'
 const SOURCE_DEFINITION: SourceDefinition = { sourceId: SOURCE_ID, providerId: 'claude', label: 'Claude Code & Desktop', kind: 'claude' }
 const MAX_WARNINGS = 20
 type Json = Record<string, unknown>
@@ -16,20 +17,28 @@ const safeNumber = (value: unknown): number | null => typeof value === 'number' 
 const text = (value: unknown, maximum = 200): string | null => typeof value === 'string' && value.trim().length > 0 && value.trim().length <= maximum ? value.trim() : null
 const timestamp = (value: unknown): string | null => { const result = text(value); return result && !Number.isNaN(Date.parse(result)) ? new Date(result).toISOString() : null }
 const keys = [['input_tokens', 'inputTokens'], ['output_tokens', 'outputTokens'], ['cache_read_input_tokens', 'cachedInputTokens'], ['cache_creation_input_tokens', 'cacheWriteInputTokens']] as const
+const object = (value: unknown): Json | null => typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Json : null
 
-export function extractClaudeEvent(line: string, relativeFile: string, byteOffset: number): UsageEvent | null {
-  const record = JSON.parse(line) as Json; const message = record.message as Json | undefined; const usage = message?.usage as Json | undefined
-  const sessionId = text(record.session_id) ?? text(record.sessionId); const occurredAt = timestamp(record.timestamp); const model = text(message?.model, 100)
-  if (record.type !== 'assistant' || !sessionId || !occurredAt || message?.role !== 'assistant' || !model || !usage) return null
+// Assistant messages are keyed by the API message ID alone, so a message that another session file repeats is counted once.
+const messageEventId = (messageId: string): string => createHash('sha256').update(`claude-message\0${messageId}`).digest('hex')
+// Event ID used up to claude-jsonl-v4; a rescan moves those rows to the message ID.
+const sessionMessageEventId = (sessionId: string, messageId: string): string => createHash('sha256').update(`claude\0${sessionId}\0${messageId}`).digest('hex')
+
+type ClaudeUsageEvent = UsageEvent & { legacyEventId: string }
+
+export function extractClaudeEvent(record: Json, relativeFile: string, byteOffset: number): ClaudeUsageEvent | null {
+  const message = object(record.message); const usage = object(message?.usage)
+  // `sessionId` names the transcript file and matches session totals; a few records also carry a different `session_id`.
+  const sessionId = text(record.sessionId) ?? text(record.session_id); const occurredAt = timestamp(record.timestamp); const model = text(message?.model, 100)
+  if (record.type !== 'assistant' || !sessionId || !occurredAt || !message || message.role !== 'assistant' || !model || !usage) return null
   const messageId = text(message.id) ?? text(record.uuid)
   if (!messageId) return null
   const values = { inputTokens: null, outputTokens: null, cachedInputTokens: null, cacheWriteInputTokens: null, reasoningOutputTokens: null, totalTokens: null } as Pick<UsageEvent, 'inputTokens' | 'outputTokens' | 'cachedInputTokens' | 'cacheWriteInputTokens' | 'reasoningOutputTokens' | 'totalTokens'>
   let total = 0; let found = false
   for (const [source, target] of keys) { const value = safeNumber(usage[source]); if (value !== null) { values[target] = value; total += value; found = true } else if (usage[source] !== undefined) throw new Error('invalid token number') }
   let cacheWriteOneHourInputTokens: number | null = null
-  const cacheCreation = usage.cache_creation
-  if (typeof cacheCreation === 'object' && cacheCreation !== null && !Array.isArray(cacheCreation)) {
-    const details = cacheCreation as Json
+  const details = object(usage.cache_creation)
+  if (details) {
     const hasBreakdown = details.ephemeral_5m_input_tokens !== undefined || details.ephemeral_1h_input_tokens !== undefined
     const fiveMinute = details.ephemeral_5m_input_tokens === undefined ? 0 : safeNumber(details.ephemeral_5m_input_tokens)
     const oneHour = details.ephemeral_1h_input_tokens === undefined ? 0 : safeNumber(details.ephemeral_1h_input_tokens)
@@ -44,7 +53,48 @@ export function extractClaudeEvent(line: string, relativeFile: string, byteOffse
   }
   if (!found) return null
   if (values.inputTokens !== null) values.inputTokens += (values.cachedInputTokens ?? 0) + (values.cacheWriteInputTokens ?? 0)
-  return { ...values, cacheWriteOneHourInputTokens, totalTokens: total, eventId: createHash('sha256').update(`claude\0${sessionId}\0${messageId}`).digest('hex'), sourceId: SOURCE_ID, sessionId, occurredAt, relativeFile, byteOffset, parserVersion: PARSER_VERSION, model }
+  // Thinking tokens are part of the output count, so they are not added to the total.
+  const thinking = safeNumber(object(usage.output_tokens_details)?.thinking_tokens)
+  if (thinking !== null && thinking <= (values.outputTokens ?? 0)) values.reasoningOutputTokens = thinking
+  const webSearchRequests = safeNumber(object(usage.server_tool_use)?.web_search_requests)
+  return { ...values, cacheWriteOneHourInputTokens, webSearchRequests, totalTokens: total, eventId: messageEventId(messageId), legacyEventId: sessionMessageEventId(text(record.session_id) ?? sessionId, messageId), sourceId: SOURCE_ID, sessionId, occurredAt, relativeFile, byteOffset, parserVersion: PARSER_VERSION, model }
+}
+
+const larger = (left: number | null | undefined, right: number | null | undefined): number | null => left == null ? right ?? null : right == null ? left : Math.max(left, right)
+
+// Streamed messages repeat on several lines, and older CLIs wrote partial output first: each token field keeps its largest
+// value, the event keeps its earliest time (with that line's session and file), and the model of the latest line.
+// A row from an earlier parser version may carry an outdated session, so it never wins a tie.
+function mergeClaudeEvents(stored: UsageEvent, line: ClaudeUsageEvent): ClaudeUsageEvent {
+  const earlier = stored.occurredAt < line.occurredAt || (stored.occurredAt === line.occurredAt && stored.parserVersion === PARSER_VERSION) ? stored : line
+  const uncached = (event: UsageEvent): number | null => event.inputTokens == null ? null : Math.max(0, event.inputTokens - (event.cachedInputTokens ?? 0) - (event.cacheWriteInputTokens ?? 0))
+  const cacheWriteInputTokens = larger(stored.cacheWriteInputTokens, line.cacheWriteInputTokens)
+  const largerOneHour = larger(stored.cacheWriteOneHourInputTokens, line.cacheWriteOneHourInputTokens)
+  const oneHour = largerOneHour === null ? null : Math.min(largerOneHour, cacheWriteInputTokens ?? 0)
+  const cachedInputTokens = larger(stored.cachedInputTokens, line.cachedInputTokens)
+  const uncachedInput = larger(uncached(stored), uncached(line))
+  const outputTokens = larger(stored.outputTokens, line.outputTokens)
+  const inputTokens = uncachedInput === null ? null : uncachedInput + (cachedInputTokens ?? 0) + (cacheWriteInputTokens ?? 0)
+  return {
+    ...line,
+    sessionId: earlier.sessionId, occurredAt: earlier.occurredAt, relativeFile: earlier.relativeFile, byteOffset: earlier.byteOffset,
+    inputTokens, outputTokens, cachedInputTokens, cacheWriteInputTokens, cacheWriteOneHourInputTokens: oneHour,
+    reasoningOutputTokens: larger(stored.reasoningOutputTokens, line.reasoningOutputTokens),
+    webSearchRequests: larger(stored.webSearchRequests, line.webSearchRequests),
+    totalTokens: (uncachedInput ?? 0) + (cachedInputTokens ?? 0) + (cacheWriteInputTokens ?? 0) + (outputTokens ?? 0),
+    supplemental: false
+  }
+}
+
+// Returns the timestamp of the last timestamped record that ends before `end`.
+function precedingTimestamp(content: Buffer, end: number): string | null {
+  let lineEnd = end - 1
+  while (lineEnd > 0) {
+    const lineStart = content.lastIndexOf(10, lineEnd - 1) + 1
+    try { const value = timestamp((JSON.parse(content.subarray(lineStart, lineEnd).toString('utf8')) as Json).timestamp); if (value) return value } catch { /* skip malformed lines */ }
+    lineEnd = lineStart - 1
+  }
+  return null
 }
 
 /**
@@ -169,19 +219,62 @@ export function claudeLocations(roots: readonly ClaudeRoot[]): ProviderLocation[
   })
 }
 
-export function scanClaudeFile(db: IngestionStore, root: string, file: string, warnings: Warning[], rootKey = ''): number { const fileId = opaqueClaudeFileId(relative(root, file).replaceAll('\\', '/'), rootKey); const content = readFileSync(file); let cursor = db.getCursor(SOURCE_ID, fileId); if (cursor > content.length) cursor = 0; let position = cursor; const events: UsageEvent[] = []; while (position < content.length) { const end = content.indexOf(10, position); if (end < 0) break; const offset = position; const line = content.subarray(position, end).toString('utf8').trim(); position = end + 1; if (!line) continue; try { const event = extractClaudeEvent(line, fileId, offset); if (event) events.push(event) } catch { if (warnings.length < MAX_WARNINGS) warnings.push({ message: 'Skipped malformed or invalid Claude usage record.', count: 1 }) } } return db.writeFile(SOURCE_ID, fileId, position, events, true) }
+export function scanClaudeFile(db: IngestionStore, root: string, file: string, warnings: Warning[], sessionTotals: SessionTotals[] = [], rootKey = ''): number {
+  const fileId = opaqueClaudeFileId(relative(root, file).replaceAll('\\', '/'), rootKey)
+  const content = readFileSync(file)
+  let cursor = db.getCursor(SOURCE_ID, fileId); if (cursor > content.length) cursor = 0
+  let position = cursor
+  const events = new Map<string, ClaudeUsageEvent>()
+  const totals: SessionTotals[] = []
+  // Session totals carry no timestamp; they take the nearest earlier one, or the next one at the start of a file.
+  let previous: string | null | undefined = cursor === 0 ? null : undefined
+  let undated: Array<Omit<SessionTotals, 'occurredAt' | 'fileCursor'>> = []
+  const warn = (): void => { if (warnings.length < MAX_WARNINGS) warnings.push({ message: 'Skipped malformed or invalid Claude usage record.', count: 1 }) }
+  while (position < content.length) {
+    const end = content.indexOf(10, position); if (end < 0) break
+    const offset = position; const line = content.subarray(position, end).toString('utf8').trim(); position = end + 1
+    if (!line) continue
+    try {
+      const record = JSON.parse(line) as Json
+      const recordTime = timestamp(record.timestamp)
+      if (recordTime) { previous = recordTime; for (const state of undated) totals.push({ ...state, occurredAt: recordTime, fileCursor: 0 }); undated = [] }
+      if (record.type === 'cost-state') {
+        const state = parseCostState(record)
+        if (!state) continue
+        if (previous === undefined) previous = precedingTimestamp(content, cursor)
+        const located = { ...state, relativeFile: fileId, byteOffset: offset }
+        if (previous) totals.push({ ...located, occurredAt: previous, fileCursor: 0 }); else undated.push(located)
+        continue
+      }
+      const event = extractClaudeEvent(record, fileId, offset)
+      if (!event) continue
+      const earlier = events.get(event.eventId)
+      events.set(event.eventId, earlier ? { ...mergeClaudeEvents(earlier, event), legacyEventId: earlier.legacyEventId } : event)
+    } catch { warn() }
+  }
+  sessionTotals.push(...totals.map((state) => ({ ...state, fileCursor: position })))
+  return db.transaction(() => {
+    const parsed = [...events.values()]
+    const stored = new Map(db.findEvents(SOURCE_ID, [...parsed.map((event) => event.eventId), ...parsed.map((event) => event.legacyEventId)]).map((event) => [event.eventId, event]))
+    const merged = parsed.map((event) => [stored.get(event.eventId), stored.get(event.legacyEventId)].reduce<ClaudeUsageEvent>((result, row) => row && row.supplemental !== true ? mergeClaudeEvents(row, result) : result, event))
+    const legacy = parsed.flatMap((event) => event.legacyEventId !== event.eventId && stored.has(event.legacyEventId) ? [event.legacyEventId] : [])
+    const inserted = db.writeFile(SOURCE_ID, fileId, position, merged.map(({ legacyEventId: _legacy, ...event }) => event), true)
+    return Math.max(0, inserted - db.deleteEvents(SOURCE_ID, legacy))
+  })
+}
 
 /**
  * Scans every root into the one Claude source. A transcript present under two
- * roots yields the same event IDs (session ID + message ID), so it is stored
- * once; the last root scanned owns the stored row, so callers list the CLI
- * root, which holds the original transcript, last.
+ * roots yields the same event IDs (the API message ID), so it is stored once
+ * and its repeated lines are merged field-wise.
  */
 export function scanClaudeRoots(db: IngestionStore, roots: readonly ClaudeRoot[]): { files: number; events: number; warnings: Warning[] } {
-  const warnings: Warning[] = []; const tally = emptyTally(); let fileCount = 0; let events = 0
+  const warnings: Warning[] = []; const tally = emptyTally(); const sessionTotals: SessionTotals[] = []; let fileCount = 0; let events = 0
   for (const root of roots) {
-    for (const file of rootFiles(root, tally)) tolerate(tally, () => { events += scanClaudeFile(db, root.path, file, warnings, root.key); fileCount += 1 })
+    for (const file of rootFiles(root, tally)) tolerate(tally, () => { events += scanClaudeFile(db, root.path, file, warnings, sessionTotals, root.key); fileCount += 1 })
   }
+  // Session totals are reconciled once, after every file of every root, so a session split across roots is compared as a whole.
+  events += reconcileSessionTotals(db, SOURCE_ID, PARSER_VERSION, sessionTotals)
   // One aggregated warning, however many entries were unreadable.
   if (tally.unreadable > 0) warnings.unshift({ message: UNREADABLE_WARNING, count: tally.unreadable })
   return { files: fileCount, events, warnings }
@@ -203,6 +296,19 @@ export function migrateLegacyClaudeFiles(database: Database.Database): void {
 
 export const claudeLegacyFileMigration: ProviderMigration = { id: 'claude-file-identifiers', version: 1, migrate: migrateLegacyClaudeFiles }
 
+// claude-jsonl-v1 to v3 stored uncached input in `input_tokens`; v4 and later store input including cache reads and
+// writes. Only rows whose total still equals the four-way sum are converted, so a second run changes nothing.
+const NON_INCLUSIVE_CLAUDE_ROWS = "source_id=? AND parser_version IN ('claude-jsonl-v1','claude-jsonl-v2','claude-jsonl-v3') AND input_tokens IS NOT NULL AND coalesce(cached_input_tokens,0)+coalesce(cache_write_input_tokens,0)>0 AND total_tokens=input_tokens+coalesce(output_tokens,0)+coalesce(cached_input_tokens,0)+coalesce(cache_write_input_tokens,0)"
+export function migrateClaudeInclusiveInput(database: Database.Database): number {
+  return Number(database.prepare(`UPDATE usage_events SET input_tokens=input_tokens+coalesce(cached_input_tokens,0)+coalesce(cache_write_input_tokens,0) WHERE ${NON_INCLUSIVE_CLAUDE_ROWS}`).run(SOURCE_ID).changes)
+}
+export const claudeInclusiveInputMigration: ProviderMigration = {
+  id: 'claude-inclusive-input',
+  version: 1,
+  requiresBackup: (database) => database.prepare(`SELECT 1 FROM usage_events WHERE ${NON_INCLUSIVE_CLAUDE_ROWS} LIMIT 1`).get(SOURCE_ID) !== undefined,
+  migrate: (database) => { migrateClaudeInclusiveInput(database) }
+}
+
 export const claudeProvider: ProviderModule = {
   id: 'claude',
   definition: SOURCE_DEFINITION,
@@ -219,6 +325,6 @@ export const claudeProvider: ProviderModule = {
       locations: (root) => claudeLocations(roots(root))
     }]
   },
-  migrations: [claudeLegacyFileMigration]
+  migrations: [claudeLegacyFileMigration, claudeInclusiveInputMigration]
 }
 export { PARSER_VERSION, SOURCE_ID }

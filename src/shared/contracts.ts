@@ -14,7 +14,8 @@ export type DashboardQuery = DashboardPeriod | ({ period: 'custom' } & CustomDat
 export type DashboardRange = { start: string; end: string; startLabel: string; endLabel: string; label: string; bucket: DashboardBucket }
 export type DashboardUsage = TokenUsage & { cacheWriteOneHourInputTokens: number | null }
 export type DashboardTrend = DashboardUsage & { bucket: string; model: string; sourceId: string; eventCount: number }
-export type DashboardModelTotal = DashboardUsage & { model: string; sourceId: string; eventCount: number; estimatedCost: CostEstimate }
+// `supplementalTokens` is the part of `totalTokens` reported only in session totals (for example Claude Code compaction and background calls), not in the transcript.
+export type DashboardModelTotal = DashboardUsage & { model: string; sourceId: string; eventCount: number; supplementalTokens: number; estimatedCost: CostEstimate }
 export type SourceStatus = 'healthy' | 'otel enabled' | 'otel file present' | 'session-state fallback' | 'not found' | 'error' | 'not scanned'
 export type DashboardSource = { sourceId: string; providerId: string; label: string; status: SourceStatus; lastSuccessfulScan: string | null; filesScanned: number; eventsImported: number; warnings: Warning[]; visible: boolean; included: boolean }
 export type SourceSettings = { hiddenSourceIds: string[]; excludedSourceIds: string[] }

@@ -4,6 +4,15 @@ User-facing changes in each TokenStats release. Entries are grouped under
 `New`, `Improved`, `Fixed`, `Pricing`, and `Platform`. The newest version must
 match `package.json`; the test suite and release workflow enforce this.
 
+## [0.1.20] - 2026-12-08
+
+### Fixed
+- Claude Code usage now includes context-compaction requests and background calls that Claude Code counts in its session totals but never writes to the transcript. On the reference machine this added about 35 million tokens, mostly Opus cache reads. The model breakdown shows this part as "not in transcript (compaction/background)".
+- Claude Code thinking tokens are counted as reasoning output. They are part of the output and are not charged twice.
+- A Claude Code response written on several lines is counted with its largest token counts and the time of its first line.
+- A Claude Code message that appears in two session files is counted once.
+- Claude Code rows imported by versions before 0.1.6 now store input including cache reads and writes, so the cache hit rate no longer exceeds 100%. TokenStats saves a verified backup of the local database first.
+
 ## [0.1.19] - 2026-12-08
 
 ### New

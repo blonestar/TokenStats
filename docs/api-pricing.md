@@ -126,6 +126,8 @@ Claude Code cost estimates use standard API list pricing. The current adapter
 normalizes Anthropic's uncached input plus cache-read and cache-write counts to
 the inclusive input total expected by the shared cost calculator. It keeps the
 one-hour cache-write token count separately without storing raw usage content.
+Thinking tokens are stored as reasoning output, which is part of the output
+count and is not charged again.
 Fast-mode and US-only inference price multipliers are not represented in the
 imported token fields, so estimates assume standard speed and default/global
 routing; they are API-equivalent estimates, not observed subscription charges.
@@ -181,7 +183,9 @@ The `anthropic-claude-code-2026-11-12` snapshot uses the
   100,000 input tokens, and $0.50/$0.05/$0.625/$1/$2.50 above that. The
   threshold counts all input tokens, including cache reads and writes, and the
   whole request uses the higher rates. The inclusive Claude input count
-  selects the tier.
+  selects the tier. A supplemental event from Claude Code session totals sums
+  several requests, so it is priced only while its input stays within the
+  lowest tier and is otherwise left unpriced.
 - `claude-sonnet-5-5`, corrected: cache hits cost $0.10/MTok (0.05x base
   input), not the $0.20/MTok recorded on 2026-09-29. The other rates are
   unchanged.
