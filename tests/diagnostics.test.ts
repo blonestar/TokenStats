@@ -62,8 +62,11 @@ function expectNoLeaks(value: unknown, base: string): void {
   expect(text).not.toContain(base)
 }
 
+// The POSIX-shaped cases use real temporary folders, so they need POSIX paths and permissions; the Windows-shaped case runs everywhere.
+const posixHost = process.platform !== 'win32'
+
 describe('diagnostics collector', () => {
-  it('reports Linux source discovery, counts, and alternative locations without names or content', () => {
+  it.runIf(posixHost)('reports Linux source discovery, counts, and alternative locations without names or content', () => {
     const { input, home, base } = fixture({ platform: 'linux', homeParent: ['home'] })
     write(join(home, '.config', 'claude', 'statsig', 'cache-acme-secret-project.json'), '{}')
     const report = collectDiagnostics(input)
@@ -91,7 +94,7 @@ describe('diagnostics collector', () => {
     expectNoLeaks(formatProblemReport({ summary: 'Zero usage', details: '' }, report), base)
   })
 
-  it('names override variables instead of their values and reports only whether they are set', () => {
+  it.runIf(posixHost)('names override variables instead of their values and reports only whether they are set', () => {
     const { input, base } = fixture({ platform: 'linux', homeParent: ['home'], env: (_home, root) => ({ CLAUDE_CONFIG_DIR: join(root, 'override-folder-value'), CODEX_HOME: join(root, 'override-folder-value', 'codex') }) })
     const report = collectDiagnostics(input)
     const claude = report.sources.find((source) => source.sourceId === 'claude-current-user')!
@@ -118,7 +121,7 @@ describe('diagnostics collector', () => {
     expectNoLeaks(report, base)
   })
 
-  it('probes the macOS Claude Desktop folder under ~/Library', () => {
+  it.runIf(posixHost)('probes the macOS Claude Desktop folder under ~/Library', () => {
     const { input, home, base } = fixture({ platform: 'darwin', homeParent: ['Users'] })
     write(join(home, 'Library', 'Application Support', 'Claude', 'logs', 'main.log'), 'CLAUDE-CONTENT-SENTINEL')
     const report = collectDiagnostics(input)
@@ -126,7 +129,7 @@ describe('diagnostics collector', () => {
     expectNoLeaks(report, base)
   })
 
-  it('reports a filesystem error code when a source root cannot be listed', () => {
+  it.runIf(posixHost)('reports a filesystem error code when a source root cannot be listed', () => {
     const { input, home, base } = fixture({ platform: 'linux', homeParent: ['home'] })
     const projects = join(home, '.claude', 'projects')
     chmodSync(projects, 0o000)

@@ -86,7 +86,7 @@ describe('main-process problem report IPC', () => {
     expect(report.app).toMatchObject({ version: '9.9.9-test', build: 'packaged', node: process.versions.node })
     expect(report.system).toMatchObject({ platform: process.platform, locale: 'sr-Latn-RS' })
     expect(report.sources.map((source) => source.sourceId)).toEqual(['codex-current-user', 'claude-current-user', 'copilot-current-user'])
-    expect(report.sources[1]).toMatchObject({ root: '~/.claude/projects', rootExists: true, matchingFiles: 1, status: 'healthy' })
+    expect(report.sources[1]).toMatchObject({ root: process.platform === 'win32' ? '%USERPROFILE%\\.claude\\projects' : '~/.claude/projects', rootExists: true, matchingFiles: 1, status: 'healthy' })
     expect(report.sources[1].events).toBeGreaterThan(0)
     const text = JSON.stringify(report)
     expect(text).not.toContain(directory)
