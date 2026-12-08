@@ -20,6 +20,7 @@ export { sourceRoot } from './providers/discovery'
 export { currentSources, scanAllSources } from './scan'
 const MAX_REPORT_BYTES = 1024 * 1024
 const SCREENSHOT_PREVIEW_WIDTH = 640
+const SCREENSHOT_MAX_HEIGHT = 8000
 let screenshot: Electron.NativeImage | undefined
 
 let database: TokenDatabase | undefined
@@ -387,10 +388,32 @@ async function saveProblemReport(text: unknown): Promise<SaveReportResult> {
 }
 
 // The full-size screenshot stays in the main process; the renderer only receives a small preview.
+// Captures the whole scrollable page, not only the visible part, through the
+// Chrome DevTools protocol; falls back to the visible part when the debugger
+// is unavailable (for example while DevTools is attached).
+async function captureFullPage(contents: Electron.WebContents): Promise<Electron.NativeImage> {
+  const debuggerApi = contents.debugger
+  const attached = debuggerApi.isAttached()
+  try {
+    if (!attached) debuggerApi.attach('1.3')
+    const metrics = await debuggerApi.sendCommand('Page.getLayoutMetrics') as { cssContentSize: { width: number; height: number } }
+    const width = Math.ceil(metrics.cssContentSize.width)
+    const height = Math.min(Math.ceil(metrics.cssContentSize.height), SCREENSHOT_MAX_HEIGHT)
+    const shot = await debuggerApi.sendCommand('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 } }) as { data: string }
+    const image = nativeImage.createFromBuffer(Buffer.from(shot.data, 'base64'))
+    if (!image.isEmpty()) return image
+  } catch {
+    // Fall back to the visible part below.
+  } finally {
+    if (!attached && debuggerApi.isAttached()) debuggerApi.detach()
+  }
+  return contents.capturePage()
+}
+
 async function captureWindow(): Promise<string | null> {
   if (!mainWindow) return null
   try {
-    const image = await mainWindow.webContents.capturePage()
+    const image = await captureFullPage(mainWindow.webContents)
     if (image.isEmpty()) return null
     screenshot = image
     return image.resize({ width: Math.min(SCREENSHOT_PREVIEW_WIDTH, image.getSize().width) }).toDataURL()

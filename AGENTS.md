@@ -181,7 +181,10 @@
   default browser, or in any browser through the "Copy issue link" button; no GitHub token is embedded.
   The dialog notes that a free GitHub account is required. An optional
   "Take dashboard screenshot" action hides the dialog, briefly switches to the
-  dashboard, and calls `tokenstats:captureWindow` (`webContents.capturePage`);
+  dashboard, and calls `tokenstats:captureWindow`, which captures the whole scrollable page
+  (up to 8,000 px) through the `webContents.debugger` `Page.captureScreenshot`
+  command with `captureBeyondViewport` and falls back to the visible part
+  with `webContents.capturePage`;
   the main process keeps only the last full-size image in memory, returns a
   640-px preview, and exposes `copyScreenshot` (clipboard image),
   `saveScreenshot` (PNG save dialog), and `discardScreenshot` (also called when
