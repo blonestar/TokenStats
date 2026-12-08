@@ -1,20 +1,14 @@
 import Database from 'better-sqlite3'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { IngestionStore, ProviderMigration, SourceDefinition, UsageEvent } from './ingestion/contracts'
+import { createMigrationBackup, dataCounts, dataTables, type DatabaseDataCounts } from './database-backup'
+import type { IngestionStore, LegacyUsage, ProviderMigration, SourceDefinition, UsageEvent } from './ingestion/contracts'
 import { costKey, summarizeCosts, unknownCost } from './pricing'
 import { providerMigrations as registeredProviderMigrations, sourceDefinitions as registeredSourceDefinitions } from './providers/registry'
 import { DEFAULT_SOURCE_SETTINGS, type CostEstimate, type Dashboard, type DashboardBucket, type DashboardPeriod, type DashboardRange, type SourceSettings, type SourceStatus, type TokenUsage, type DashboardUsage, type Warning } from '../shared/contracts'
 
 export type { UsageEvent } from './ingestion/contracts'
-
-export type DatabaseDataCounts = {
-  events: number
-  cursors: number
-  fileSignatures: number
-  scanRuns: number
-  sources: number
-}
+export { verifyDatabaseBackup, type DatabaseDataCounts } from './database-backup'
 
 export type TraySummary = {
   todayTokens: number
@@ -22,26 +16,6 @@ export type TraySummary = {
   eventCount: number
   todayCost: CostEstimate
   monthCost: CostEstimate
-}
-
-const dataTables = ['usage_events', 'source_cursors', 'source_file_signatures', 'scan_runs', 'sources'] as const
-
-function dataCounts(database: Database.Database): DatabaseDataCounts {
-  const count = (table: (typeof dataTables)[number]): number => Number(database.prepare(`SELECT count(*) FROM ${table}`).pluck().get())
-  return { events: count('usage_events'), cursors: count('source_cursors'), fileSignatures: count('source_file_signatures'), scanRuns: count('scan_runs'), sources: count('sources') }
-}
-
-export function verifyDatabaseBackup(file: string, expected: DatabaseDataCounts): boolean {
-  let backup: Database.Database | undefined
-  try {
-    backup = new Database(file, { readonly: true, fileMustExist: true })
-    if (backup.pragma('integrity_check', { simple: true }) !== 'ok') return false
-    return JSON.stringify(dataCounts(backup)) === JSON.stringify(expected)
-  } catch {
-    return false
-  } finally {
-    backup?.close()
-  }
 }
 
 const periods: DashboardPeriod[] = ['today', 'yesterday', 'thisWeek', 'lastWeek', 'thisMonth', 'lastMonth', 'last6Months']
@@ -149,16 +123,29 @@ INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, datetime(
       this.db.exec('ALTER TABLE usage_events ADD COLUMN cache_write_one_hour_input_tokens INTEGER')
       this.db.prepare("INSERT INTO schema_migrations(version, applied_at) VALUES(7, datetime('now'))").run()
     })()
-    this.db.transaction(() => {
-      const applied = this.db.prepare('SELECT 1 FROM provider_migrations WHERE migration_id=? AND version=?')
-      const record = this.db.prepare('INSERT INTO provider_migrations(migration_id,version,applied_at) VALUES(?,?,?)')
-      for (const migration of this.providerMigrations) {
-        if (applied.get(migration.id, migration.version)) continue
+    const hasV8 = this.db.prepare('SELECT 1 FROM schema_migrations WHERE version=8').get()
+    if (!hasV8) this.db.transaction(() => {
+      this.db.exec('CREATE INDEX IF NOT EXISTS usage_events_source_session ON usage_events(source_id, session_id)')
+      this.db.prepare("INSERT INTO schema_migrations(version, applied_at) VALUES(8, datetime('now'))").run()
+    })()
+    const applied = this.db.prepare('SELECT 1 FROM provider_migrations WHERE migration_id=? AND version=?')
+    const record = this.db.prepare('INSERT INTO provider_migrations(migration_id,version,applied_at) VALUES(?,?,?)')
+    for (const migration of this.providerMigrations) {
+      if (applied.get(migration.id, migration.version)) continue
+      if (migration.requiresBackup?.(this.db)) {
+        // Without a verified backup the migration stays pending and is retried on the next start; providers check providerMigrationPending.
+        try { createMigrationBackup(this.db, migration) } catch { continue }
+      }
+      this.db.transaction(() => {
         migration.migrate(this.db)
         record.run(migration.id, migration.version, new Date().toISOString())
-      }
-    })()
+      })()
+    }
   }
+  providerMigrationPending(id: string, version: number): boolean { return this.providerMigrations.some((migration) => migration.id === id && migration.version === version) && !this.db.prepare('SELECT 1 FROM provider_migrations WHERE migration_id=? AND version=?').get(id, version) }
+  transaction<T>(work: () => T): T { return this.db.transaction(work)() }
+  legacyEvents(sourceId: string, sessionId: string, parserVersion: string): LegacyUsage[] { return this.db.prepare('SELECT input_tokens inputTokens,output_tokens outputTokens,cached_input_tokens cachedInputTokens,cache_write_input_tokens cacheWriteInputTokens,reasoning_output_tokens reasoningOutputTokens,total_tokens totalTokens,occurred_at occurredAt FROM usage_events WHERE source_id=? AND session_id=? AND parser_version<>? ORDER BY inserted_at,byte_offset,occurred_at').all(sourceId, sessionId, parserVersion) as LegacyUsage[] }
+  deleteLegacyEvents(sourceId: string, sessionId: string, parserVersion: string): number { return Number(this.db.prepare('DELETE FROM usage_events WHERE source_id=? AND session_id=? AND parser_version<>?').run(sourceId, sessionId, parserVersion).changes) }
   getCursor(sourceId: string, relativeFile: string): number { return this.db.prepare('SELECT byte_offset FROM source_cursors WHERE source_id=? AND relative_file=?').pluck().get(sourceId, relativeFile) as number | undefined ?? 0 }
   getFileSignature(sourceId: string, relativeFile: string): string | null { return this.db.prepare('SELECT file_signature FROM source_file_signatures WHERE source_id=? AND relative_file=?').pluck().get(sourceId, relativeFile) as string | undefined ?? null }
   setFileSignature(sourceId: string, relativeFile: string, signature: string): void { this.db.prepare('INSERT INTO source_file_signatures VALUES(?,?,?) ON CONFLICT(source_id,relative_file) DO UPDATE SET file_signature=excluded.file_signature').run(sourceId, relativeFile, signature) }

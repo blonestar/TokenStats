@@ -225,7 +225,8 @@ show distinct states for `found and parseable`, `found but unsupported format`,
 option, not a v0.1 requirement; each candidate still requires adapter
 validation and diagnostics.
 
-The implemented Fedora slice scans current-user Codex `~/.codex/sessions`,
+The implemented Fedora slice scans current-user Codex
+`${CODEX_HOME:-~/.codex}/sessions` and `archived_sessions`,
 Claude Code `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`, and experimental GitHub
 Copilot `${COPILOT_HOME:-~/.copilot}/session-state`. Claude accepts only
 assistant-message usage, supports both `session_id` and `sessionId` record

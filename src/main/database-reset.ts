@@ -1,29 +1,9 @@
-import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { writeFileSync } from 'node:fs'
 import type { ResetDatabaseResult } from '../shared/contracts'
-import { TokenDatabase, verifyDatabaseBackup } from './database'
+import { backupPaths, tryRemove, verifyDatabaseBackup } from './database-backup'
+import type { TokenDatabase } from './database'
 
-type BackupPaths = { database: string; metadata: string; name: string }
-
-function tryRemove(file: string | undefined): void {
-  if (!file) return
-  try { unlinkSync(file) } catch { /* best-effort cleanup of a failed backup */ }
-}
-
-export function backupPaths(userData: string, now = new Date()): BackupPaths {
-  const directory = join(userData, 'backups')
-  mkdirSync(directory, { recursive: true })
-  const timestamp = now.toISOString().replaceAll(':', '-').replaceAll('.', '-')
-  const prefix = `tokenstats-reset-${timestamp}`
-  let suffix = 0
-  while (true) {
-    const name = `${prefix}${suffix === 0 ? '' : `-${suffix}`}.sqlite`
-    const database = join(directory, name)
-    const metadata = `${database}.json`
-    if (!existsSync(database) && !existsSync(metadata)) return { database, metadata, name }
-    suffix += 1
-  }
-}
+export { backupPaths } from './database-backup'
 
 export async function backupAndClearDatabase(database: TokenDatabase, options: { userData: string; appVersion: string; now?: Date }): Promise<ResetDatabaseResult> {
   let backupFile: string | undefined
