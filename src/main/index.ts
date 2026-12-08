@@ -6,7 +6,7 @@ import { DEFAULT_REFRESH_SETTINGS, DEFAULT_SOURCE_SETTINGS, DEFAULT_UPDATE_SETTI
 import { TokenDatabase, type TraySummary } from './database'
 import { backupAndClearDatabase } from './database-reset'
 import { collectDiagnostics } from './diagnostics/collect'
-import { ErrorLog, summarizeError } from './error-log'
+import { ErrorLog, errorLabel, summarizeError } from './error-log'
 import { isAllowedExternalUrl } from './external-links'
 import { syncAppImageDesktopEntry } from './appimage-launcher'
 import { currentSources, providerMigrations, sourceDefinitions } from './providers/registry'
@@ -278,9 +278,13 @@ async function runAllScan(reason: ScanReason = 'manual'): Promise<ScanResult> {
 async function runBackgroundScan(reason: 'startup' | 'automatic'): Promise<void> {
   try {
     await runAllScan(reason)
-  } catch {
-    publishScanComplete({ ok: false, filesScanned: 0, eventsImported: 0, warnings: 1, sources: [], error: 'Background refresh failed. Existing dashboard data was kept.' })
+  } catch (error) {
+    publishScanComplete({ ok: false, filesScanned: 0, eventsImported: 0, warnings: 1, sources: [], error: backgroundScanFailure(error) })
   }
+}
+
+export function backgroundScanFailure(error: unknown): string {
+  return `Background refresh failed (${errorLabel(error)}). Existing dashboard data was kept.`
 }
 
 function runScheduledScan(): void {
@@ -323,7 +327,7 @@ async function resetDatabase(): Promise<ResetDatabaseResult> {
       return { ...reset, ok: reimport.ok, reimport, ...(reimport.ok ? {} : { error: 'Database reset succeeded, but re-import reported an error.' }) }
     } catch (error) {
       errorLog?.record('scan-worker', summarizeError(error))
-      const reimport: ScanResult = { ok: false, filesScanned: 0, eventsImported: 0, warnings: 1, sources: [], error: 'Re-import failed before a source result was recorded.' }
+      const reimport: ScanResult = { ok: false, filesScanned: 0, eventsImported: 0, warnings: 1, sources: [], error: `Re-import failed (${errorLabel(error)}) before a source result was recorded.` }
       return { ...reset, ok: false, reimport, error: `Database reset succeeded, but re-import failed. Verified backup ${reset.backupName ?? 'was'} retained.` }
     }
   } catch (error) {

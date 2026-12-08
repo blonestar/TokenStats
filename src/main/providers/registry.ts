@@ -9,7 +9,7 @@ export const providerModules: readonly ProviderModule[] = [codexProvider, claude
 export const sourceDefinitions: readonly SourceDefinition[] = providerModules.map(({ definition }) => definition)
 export const providerMigrations: readonly ProviderMigration[] = providerModules.flatMap(({ migrations = [] }) => migrations)
 
-export function currentSources(home = homedir(), env = process.env): ProviderSource[] {
-  const context: DiscoveryContext = { home, env }
+export function currentSources(home = homedir(), env = process.env, platform = process.platform): ProviderSource[] {
+  const context: DiscoveryContext = { home, env, platform }
   return providerModules.flatMap((provider) => provider.discover(context))
 }

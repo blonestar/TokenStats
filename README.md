@@ -18,7 +18,9 @@ credentials, and raw logs are not stored.
 
 ## Current features
 
-- Codex, Claude Code, and GitHub Copilot usage import.
+- Codex, Claude Code, and GitHub Copilot usage import. Claude usage also
+  covers the Cowork and local chat sessions of the Claude Desktop app;
+  ordinary claude.ai chats keep no local usage records and are not counted.
 - Codex usage counted once per model request, including compaction requests,
   forked threads, and archived sessions.
 - Complete GitHub Copilot CLI usage, including active sessions, with no setup; optional OTel support.
@@ -76,7 +78,7 @@ pnpm dev
 pnpm test
 pnpm typecheck
 pnpm build
-pnpm release:check-version --stable-only -- v0.1.18
+pnpm release:check-version --stable-only -- v0.1.19
 pnpm package:linux
 pnpm package:linux:rpm
 # Run on a Windows runner for the NSIS installer:
@@ -89,7 +91,7 @@ click-to-update flow. On Fedora, the RPM build creates a normal
 system-installable package:
 
 ```bash
-sudo dnf install ./dist/TokenStats-0.1.18-linux-x86_64.rpm
+sudo dnf install ./dist/TokenStats-0.1.19-linux-x86_64.rpm
 ```
 
 After installation, TokenStats appears in the desktop application menu under

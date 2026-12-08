@@ -136,6 +136,7 @@ describe('window and tray lifecycle', () => {
     if (process.platform === 'win32') process.env.USERPROFILE = directory
     process.env.XDG_DATA_HOME = join(directory, '.local', 'share')
     process.env.CLAUDE_CONFIG_DIR = join(directory, '.claude')
+    process.env.CLAUDE_USER_DATA_DIR = join(directory, 'claude-desktop')
     process.env.COPILOT_HOME = join(directory, '.copilot')
     process.env.COPILOT_OTEL_FILE_EXPORTER_PATH = join(directory, 'copilot-otel.jsonl')
     if (isLinux) {

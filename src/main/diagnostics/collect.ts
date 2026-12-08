@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readdirSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
-import type { DiagnosticsPathProbe, DiagnosticsReport, ErrorLogEntry, DiagnosticsSource, RefreshSettings, SourceSettings, UpdateSettings, UpdateStatus } from '../../shared/contracts'
+import type { DiagnosticsPathProbe, DiagnosticsReport, ErrorLogEntry, DiagnosticsSource, DiagnosticsSourceLocation, RefreshSettings, SourceSettings, UpdateSettings, UpdateStatus } from '../../shared/contracts'
 import type { DiagnosticsSnapshot } from '../database'
 import type { ProviderSource } from '../ingestion/contracts'
 import { anonymizePath, redactUserText, type PathContext } from './anonymize'
@@ -8,10 +8,10 @@ import { anonymizePath, redactUserText, type PathContext } from './anonymize'
 // Override variables that change where a harness keeps its data. Only whether each is set is reported, never its value.
 const ENV_OVERRIDES: Record<string, readonly string[]> = {
   codex: ['CODEX_HOME'],
-  claude: ['CLAUDE_CONFIG_DIR'],
+  claude: ['CLAUDE_CONFIG_DIR', 'CLAUDE_USER_DATA_DIR'],
   copilot: ['COPILOT_HOME', 'COPILOT_OTEL_FILE_EXPORTER_PATH']
 }
-const ANCHOR_VARIABLES = ['CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'COPILOT_HOME', 'COPILOT_OTEL_FILE_EXPORTER_PATH', 'XDG_CONFIG_HOME', 'APPDATA', 'LOCALAPPDATA'] as const
+const ANCHOR_VARIABLES = ['CLAUDE_CONFIG_DIR', 'CLAUDE_USER_DATA_DIR', 'CODEX_HOME', 'COPILOT_HOME', 'COPILOT_OTEL_FILE_EXPORTER_PATH', 'XDG_CONFIG_HOME', 'APPDATA', 'LOCALAPPDATA'] as const
 const MAX_PROBE_ENTRIES = 20_000
 const MAX_TOP_LEVEL_DIRECTORIES = 25
 const MAX_WARNING_LENGTH = 200
@@ -102,6 +102,14 @@ function alternativeLocations(input: DiagnosticsInput): Array<{ label: string; p
   return locations
 }
 
+function describeLocations(source: ProviderSource, context: PathContext): DiagnosticsSourceLocation[] {
+  try {
+    return (source.locations?.(source.root) ?? []).map((location) => ({ ...location, path: anonymizePath(location.path, context), exists: pathKind(location.path) === 'directory' }))
+  } catch {
+    return []
+  }
+}
+
 function describeSource(source: ProviderSource, input: DiagnosticsInput, context: PathContext): DiagnosticsSource {
   const stored = input.snapshot.sources[source.sourceId]
   const events = input.snapshot.events[source.sourceId]
@@ -124,6 +132,7 @@ function describeSource(source: ProviderSource, input: DiagnosticsInput, context
     matchingFiles,
     fileListingError,
     relatedFiles: (source.relatedFiles ?? []).map(({ label, path }) => ({ label, path: anonymizePath(path, context), kind: pathKind(path) })),
+    locations: describeLocations(source, context),
     events: events?.events ?? 0,
     includedEvents: events?.includedEvents ?? 0,
     firstEventAt: events?.firstEventAt ?? null,

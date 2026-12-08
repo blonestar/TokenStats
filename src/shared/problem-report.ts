@@ -1,4 +1,4 @@
-import { PROJECT_URL, type DiagnosticsPathProbe, type DiagnosticsReport, type DiagnosticsSource, type ErrorLogEntry } from './contracts'
+import { PROJECT_URL, type DiagnosticsPathProbe, type DiagnosticsReport, type DiagnosticsSource, type DiagnosticsSourceLocation, type ErrorLogEntry } from './contracts'
 
 /** `screenshot` adds a placeholder where the user pastes the consented screenshot; GitHub links cannot carry images. */
 export type ProblemDescription = { summary: string; details: string; screenshot?: boolean }
@@ -23,6 +23,12 @@ function probeLine(probe: DiagnosticsPathProbe): string {
   const files = `${count(probe.files)}${probe.truncated ? '+' : ''} files (${count(probe.jsonlFiles)} .jsonl)`
   const directories = probe.topLevelDirectories.length ? ` · top-level dirs: ${probe.topLevelDirectories.join(', ')}` : ''
   return `directory · ${files}${directories}${probe.error ? ` · error ${probe.error}` : ''}`
+}
+
+function locationLine(location: DiagnosticsSourceLocation): string {
+  if (!location.exists) return `  ${location.label}: ${location.path} · missing`
+  const sessions = location.sessionFolders === null ? '' : ` · ${location.sessionFolders} session folders · ${location.transcriptFolders ?? 0} with .claude/projects`
+  return `  ${location.label}: ${location.path}${sessions} · ${location.transcripts} transcripts · ${location.unreadable} unreadable`
 }
 
 function sourceSummaryLine(source: DiagnosticsSource): string {
@@ -60,6 +66,7 @@ export function formatDiagnostics(report: DiagnosticsReport): string {
       `  parser: ${parser}`,
       `  root: ${source.root} · ${source.rootExists ? 'exists' : 'missing'} · matching files ${count(source.matchingFiles, source.fileListingError)}`,
       ...source.relatedFiles.map((file) => `  ${file.label}: ${file.path} · ${file.kind}`),
+      ...source.locations.map(locationLine),
       `  events: ${source.events} (${source.includedEvents} included) · ${day(source.firstEventAt)} → ${day(source.lastEventAt)}`,
       `  last successful scan: ${source.lastSuccessfulScan ?? 'never'} · warnings in recent runs: ${source.recentRunWarnings}`,
       `  env overrides: ${Object.entries(source.envOverrides).map(([name, set]) => `${name}=${set ? 'set' : 'unset'}`).join(', ') || 'none'}`

@@ -4,6 +4,20 @@ User-facing changes in each TokenStats release. Entries are grouped under
 `New`, `Improved`, `Fixed`, `Pricing`, and `Platform`. The newest version must
 match `package.json`; the test suite and release workflow enforce this.
 
+## [0.1.19] - 2026-12-08
+
+### New
+- Claude usage now includes the Cowork and local chat sessions of the Claude Desktop app, stored in its data folder (`~/.config/Claude` on Linux, `~/Library/Application Support/Claude` on macOS, `%APPDATA%\Claude` on Windows), its `Claude-3p` profile, or `CLAUDE_USER_DATA_DIR`. Claude Desktop Code-tab sessions were already counted through `~/.claude/projects`.
+- A session stored both in `~/.claude/projects` and in the Claude Desktop data folder is counted once.
+- The problem report lists each Claude folder TokenStats reads: the Claude Code projects folder and the Claude Desktop Cowork and local chat folders, with the number of session folders, transcripts, and unreadable entries in each.
+
+### Fixed
+- One unreadable folder or file under `~/.claude/projects`, for example one created by `sudo claude`, no longer stops the whole Claude import: readable sessions are imported and the source card shows a permission warning.
+- A failed source scan or background refresh now shows its error code, such as `EACCES` or `SQLITE_CANTOPEN`, on the source card and in the refresh message. Paths and content are never shown.
+
+### Improved
+- The Claude source is labeled "Claude Code & Desktop", and the Harnesses settings explain which Claude sessions are counted. Ordinary claude.ai chats keep no local usage records and are not counted.
+
 ## [0.1.18] - 2026-12-08
 
 ### New

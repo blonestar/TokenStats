@@ -37,6 +37,20 @@ export function summarizeError(error: unknown, exitCode: number | null = null): 
   return { name: pick(value.name, NAME) ?? 'Error', code: pick(value.code, CODE), syscall: pick(value.syscall, SYSCALL), exitCode: Number.isSafeInteger(exitCode) ? exitCode : null, frames: frames(value.stack) }
 }
 
+/** A short, path-free label for messages shown to the user: the error code (`EACCES`, `SQLITE_CANTOPEN`) or else its type. */
+export function errorLabel(error: unknown): string {
+  const summary = summarizeError(error)
+  return summary.code ?? summary.name
+}
+
+/** Rebuilds a throwable from a summary sent across the worker boundary, so `summarizeError` reads the same fields back. */
+export function errorFromSummary(summary: ErrorSummary): Error {
+  const error = Object.assign(new Error('Scan worker failed.'), { code: summary.code ?? undefined, syscall: summary.syscall ?? undefined })
+  error.name = summary.name
+  error.stack = [`${summary.name}: Scan worker failed.`, ...summary.frames.map((frame) => `    at ${frame.startsWith('(') ? frame.slice(1, -1) : frame}`)].join('\n')
+  return error
+}
+
 function parseEntry(value: unknown): ErrorLogEntry | null {
   if (typeof value !== 'object' || value === null) return null
   const entry = value as Record<string, unknown>
