@@ -29,10 +29,15 @@ version resets Claude cursors and safely updates already imported events with
 the corrected input and cache breakdown. The
 `codex-jsonl-v3` migration path resets only Codex cursors, rescans read-only
 source records, and fills missing model metadata without changing event IDs or
-counting duplicate rows as new imports. Copilot reconciles each persisted
-session/model to its latest shutdown snapshot rather than summing snapshots;
-while a CLI session is active, it can use the persisted assistant-message
-output-token total with input/cache fields unknown. When the user opts into the
+counting duplicate rows as new imports. Copilot selects one view per
+session (per-request usage records, per-request rows of the CLI session store,
+or the latest cumulative snapshot) and never sums views. From the session
+store it reads only the session ID, model, timestamp, and token columns of
+`assistant_usage_events`; it never opens the conversation, checkpoint, or search
+tables of that database, and it never stores usage-record fields such as
+reasoning summaries. Sessions from CLI versions before 1.0.101 without another
+view can fall back to assistant-message output tokens with input/cache fields
+unknown. When the user opts into the
 Copilot CLI OTel file exporter, TokenStats reads only complete `chat` span
 metadata and token attributes, then suppresses the matching session-state
 fallback only after aggregate token equality. Missing or rotated OTel files

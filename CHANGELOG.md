@@ -4,6 +4,17 @@ User-facing changes in each TokenStats release. Entries are grouped under
 `New`, `Improved`, `Fixed`, `Pricing`, and `Platform`. The newest version must
 match `package.json`; the test suite and release workflow enforce this.
 
+## [0.1.16] - 2026-12-08
+
+### Fixed
+- GitHub Copilot CLI usage is complete while a session is still running: input, cache read, cache write, output, and reasoning tokens are counted for each request, with no OpenTelemetry setup.
+- Copilot sessions that crashed, were resumed, or were compacted on older CLI versions now include all of their requests.
+- A resumed older Copilot session no longer replaces its complete totals with output tokens only.
+
+### Improved
+- Copilot usage is placed at the time of each request instead of the session end, so daily and hourly charts show when the tokens were used.
+- The Copilot source shows "Healthy" when complete data is available; the OTel exporter is now optional.
+
 ## [0.1.15] - 2026-12-08
 
 ### Improved

@@ -54,8 +54,17 @@
   references to opaque IDs.
 - Current-user scanning covers Codex `~/.codex/sessions`, Claude Code
   `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`, and GitHub Copilot
-  `${COPILOT_HOME:-~/.copilot}/session-state`. Copilot also reads the opt-in
+  `${COPILOT_HOME:-~/.copilot}/session-state`. Copilot also reads allowlisted
+  numeric columns of `assistant_usage_events` in `<copilot-home>/session-store.db`
+  (read-only) and the opt-in
   OTel JSONL file at `${COPILOT_OTEL_FILE_EXPORTER_PATH:-<copilot-home>/otel/tokenstats.jsonl}`.
+  The `copilot-events-v4` parser selects one view per session and never sums
+  views: per-request `session.usage_record` events (CLI 1.0.101+), per-request
+  store rows, or the latest `session.shutdown`/token-bearing
+  `session.usage_checkpoint` snapshot plus later output-only messages; the view
+  covering the most input+output tokens wins (`docs/copilot-usage.md`,
+  `tests/copilot-usage.test.ts`). The source reports `healthy` unless a session
+  only has output-only data (`session-state fallback`).
   Claude's `claude-jsonl-v4` parser accepts assistant-message usage with either
   `session_id` or `sessionId`, normalizes its uncached input plus cache reads
   and writes to an inclusive input count, and stores the one-hour cache-write
@@ -63,9 +72,7 @@
   existing events. It uses opaque file IDs, not content or paths. Copilot imports
   complete OTel `chat` spans when available,
   suppresses the matching session-state fallback by session/model only after
-  aggregate token equality, and keeps active `assistant.message` output-only
-  snapshots as a fallback until a full shutdown snapshot or OTel span is
-  available. Missing, truncated, rotated, and symlinked OTel paths do not
+  aggregate token equality. Missing, truncated, rotated, and symlinked OTel paths do not
   delete retained events; cursors are reset and the fallback is re-evaluated.
   OTel parsing allowlists model, conversation/turn metadata, timestamps, and
   token fields; prompt, response, tool, path, and arbitrary attributes are
@@ -283,7 +290,7 @@ readiness.
 ## Verification and handoff
 
 - The current executable checks are `pnpm test`, `pnpm typecheck`, `pnpm build`,
-  `pnpm release:check-version --stable-only -- v0.1.15`,
+  `pnpm release:check-version --stable-only -- v0.1.16`,
   `pnpm package:linux`, and `pnpm package:linux:rpm`. Run `pnpm package:win`
   and `scripts/validate-windows-package.ps1` on a Windows runner; the current
   Fedora host cannot execute that validation. Windows CI run `34980761042`
