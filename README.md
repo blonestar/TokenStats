@@ -21,12 +21,22 @@ credentials, and raw logs are not stored.
 - Codex, Claude Code, and GitHub Copilot usage import.
 - Optional GitHub Copilot OTel support.
 - Dashboard with time periods, custom date ranges, and Line/Bar/Pie charts.
-- Usage breakdown by source and model, with session counts.
+- Usage breakdown by source and model, with session counts and per-model
+  cache hit rates; click a model to pin it and see its tokens and estimated
+  cost by token type.
 - Estimated API-equivalent costs where pricing data is complete.
+- A prompt cache section with the cache hit rate, cache read and write tokens
+  (five-minute and one-hour writes), the estimated cost split by token type,
+  and estimated savings against the uncached input rate.
+- Click a source card to include or exclude that harness from statistics, or
+  hide it from the dashboard in Settings.
+- Settings with sidebar sections for Harnesses, Data refresh, Updates,
+  Data & reset, an in-app Changelog, and About.
 - Incremental imports and Settings reset with a verified SQLite backup.
-- Startup collection with a full-screen progress overlay, plus persisted local
-  data auto-refresh in Settings (enabled by default at one minute; supported
-  intervals are 1, 5, 10, 15, 30, and 60 minutes).
+- Startup and background scans run in a worker thread with a small progress
+  bubble, plus persisted local data auto-refresh in Settings (enabled by
+  default at one minute; supported intervals are 1, 5, 10, 15, 30, and 60
+  minutes).
 - Manual `Refresh local sources` action shared with the background scan path.
 - Closing the window hides TokenStats to the system tray; the tray hover
   tooltip shows the observed token totals for today and the current month with
@@ -56,7 +66,7 @@ pnpm dev
 pnpm test
 pnpm typecheck
 pnpm build
-pnpm release:check-version --stable-only -- v0.1.13
+pnpm release:check-version --stable-only -- v0.1.14
 pnpm package:linux
 pnpm package:linux:rpm
 # Run on a Windows runner for the NSIS installer:
@@ -69,7 +79,7 @@ click-to-update flow. On Fedora, the RPM build creates a normal
 system-installable package:
 
 ```bash
-sudo dnf install ./dist/TokenStats-0.1.4-linux-x86_64.rpm
+sudo dnf install ./dist/TokenStats-0.1.14-linux-x86_64.rpm
 ```
 
 After installation, TokenStats appears in the desktop application menu under

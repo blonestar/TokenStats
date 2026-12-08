@@ -89,8 +89,19 @@
   `thisWeek`, `lastWeek`, `thisMonth`, `lastMonth`, `last6Months`, or a validated
   custom inclusive `YYYY-MM-DD` date range; long custom ranges group trends by
   month, short ranges by day, and single-day ranges by hour, all in the current
-  OS user's local timezone. Hovering or focusing a model breakdown row keeps
-  that model's chart color and mutes the other series/segments to gray. The
+  OS user's local timezone. The dashboard's Cache usage section reports the
+  cache hit rate (cache reads divided by inclusive input), cache read/write
+  tokens with the Claude one-hour write share, and an estimated cost split by
+  token type with cache savings against the plain input rate; the split comes
+  from `CostEstimate.components`, computed only from priced events. The token
+  breakdown lists input, uncached input, cache read, cache write, output, and
+  reasoning, and each model row shows its cache hit rate; a pinned row expands an
+  inline table with that model's tokens and estimated cost by type, cache hit
+  rate, and cache savings. Hovering or focusing a model breakdown row keeps
+  that model's chart color and mutes the other series/segments to gray;
+  clicking a row (or Enter/Space) pins that highlight until the row is clicked
+  again or Escape is pressed, and a pin survives data refreshes while the
+  model remains in the period. The
   selected period, custom range, and chart type are persisted in renderer
   `localStorage` across refreshes and application restarts.
   The bottom source
@@ -270,7 +281,7 @@ readiness.
 ## Verification and handoff
 
 - The current executable checks are `pnpm test`, `pnpm typecheck`, `pnpm build`,
-  `pnpm release:check-version --stable-only -- v0.1.13`,
+  `pnpm release:check-version --stable-only -- v0.1.14`,
   `pnpm package:linux`, and `pnpm package:linux:rpm`. Run `pnpm package:win`
   and `scripts/validate-windows-package.ps1` on a Windows runner; the current
   Fedora host cannot execute that validation. Windows CI run `34980761042`

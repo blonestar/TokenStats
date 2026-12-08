@@ -2,7 +2,9 @@ export const PROJECT_URL = 'https://github.com/blonestar/TokenStats'
 export type TokenUsage = { inputTokens: number | null; outputTokens: number | null; cachedInputTokens: number | null; cacheWriteInputTokens: number | null; reasoningOutputTokens: number | null; totalTokens: number | null }
 export type Warning = { message: string; count: number }
 export type CostCoverage = 'complete' | 'partial' | 'none'
-export type CostEstimate = { amountUsd: number | null; currency: string; kind: 'estimated' | 'unknown'; coverage: CostCoverage; pricedEvents: number; totalEvents: number; snapshotIds: string[]; pricingSnapshotIds: string[] }
+// USD split of the priced events only; `cacheSavingsUsd` compares cached reads and cache writes with the plain input rate.
+export type CostComponents = { uncachedInputUsd: number; cacheReadUsd: number; cacheWriteUsd: number; cacheWriteOneHourUsd: number; outputUsd: number; cacheSavingsUsd: number }
+export type CostEstimate = { amountUsd: number | null; currency: string; kind: 'estimated' | 'unknown'; coverage: CostCoverage; pricedEvents: number; totalEvents: number; snapshotIds: string[]; pricingSnapshotIds: string[]; components: CostComponents | null }
 export type PricingSnapshotInfo = { id: string; provider: string; product: string; verifiedAt: string; currency: string; billingMode: string }
 export type DashboardPreset = 'today' | 'yesterday' | 'thisWeek' | 'lastWeek' | 'thisMonth' | 'lastMonth' | 'last6Months'
 export type DashboardPeriod = DashboardPreset | 'custom'
@@ -10,8 +12,9 @@ export type DashboardBucket = 'hour' | 'day' | 'month'
 export type CustomDateRange = { startDate: string; endDate: string }
 export type DashboardQuery = DashboardPeriod | ({ period: 'custom' } & CustomDateRange)
 export type DashboardRange = { start: string; end: string; startLabel: string; endLabel: string; label: string; bucket: DashboardBucket }
-export type DashboardTrend = TokenUsage & { bucket: string; model: string; sourceId: string; eventCount: number }
-export type DashboardModelTotal = TokenUsage & { model: string; sourceId: string; eventCount: number; estimatedCost: CostEstimate }
+export type DashboardUsage = TokenUsage & { cacheWriteOneHourInputTokens: number | null }
+export type DashboardTrend = DashboardUsage & { bucket: string; model: string; sourceId: string; eventCount: number }
+export type DashboardModelTotal = DashboardUsage & { model: string; sourceId: string; eventCount: number; estimatedCost: CostEstimate }
 export type SourceStatus = 'healthy' | 'otel enabled' | 'otel file present' | 'session-state fallback' | 'not found' | 'error' | 'not scanned'
 export type DashboardSource = { sourceId: string; providerId: string; label: string; status: SourceStatus; lastSuccessfulScan: string | null; filesScanned: number; eventsImported: number; warnings: Warning[]; visible: boolean; included: boolean }
 export type SourceSettings = { hiddenSourceIds: string[]; excludedSourceIds: string[] }
@@ -19,7 +22,7 @@ export const DEFAULT_SOURCE_SETTINGS: SourceSettings = { hiddenSourceIds: [], ex
 export type Dashboard = {
   period: DashboardPeriod
   range: DashboardRange
-  totals: TokenUsage
+  totals: DashboardUsage
   estimatedCost: CostEstimate
   pricingSnapshots: PricingSnapshotInfo[]
   eventCount: number

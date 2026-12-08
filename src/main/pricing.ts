@@ -1,6 +1,6 @@
 import catalog from '../../pricing/api-pricing.json'
 import type { UsageEvent } from './ingestion/contracts'
-import type { CostEstimate, PricingSnapshotInfo } from '../shared/contracts'
+import type { CostComponents, CostEstimate, PricingSnapshotInfo } from '../shared/contracts'
 
 type PricingRates = {
   inputTokens?: number
@@ -26,7 +26,7 @@ type PricingSnapshot = {
 }
 type PricingCatalog = { format: string; formatVersion: number; snapshots: PricingSnapshot[] }
 type PricingEvent = Pick<UsageEvent, 'sourceId' | 'model' | 'occurredAt' | 'inputTokens' | 'outputTokens' | 'cachedInputTokens' | 'cacheWriteInputTokens' | 'cacheWriteOneHourInputTokens' | 'reasoningOutputTokens'>
-type MutableCost = { amountUsd: number; pricedEvents: number; totalEvents: number; snapshotIds: Set<string>; pricingSnapshotIds: Set<string> }
+type MutableCost = { amountUsd: number; components: CostComponents; pricedEvents: number; totalEvents: number; snapshotIds: Set<string>; pricingSnapshotIds: Set<string> }
 
 const pricingCatalog = catalog as PricingCatalog
 
@@ -66,7 +66,9 @@ function tierFor(model: PricingModel, inputTokens: number): PricingTier | undefi
   return model.tiers.find((tier) => (tier.minimumInputTokens === undefined || inputTokens >= tier.minimumInputTokens) && (tier.maximumInputTokens === undefined || inputTokens <= tier.maximumInputTokens))
 }
 
-export type EventCost = { amountUsd: number; snapshotId: string }
+export type EventCost = { amountUsd: number; snapshotId: string; components: CostComponents }
+
+const zeroComponents = (): CostComponents => ({ uncachedInputUsd: 0, cacheReadUsd: 0, cacheWriteUsd: 0, cacheWriteOneHourUsd: 0, outputUsd: 0, cacheSavingsUsd: 0 })
 
 export function estimateEventCost(event: PricingEvent): EventCost | null {
   const snapshot = snapshotForEvent(event)
@@ -91,12 +93,16 @@ export function estimateEventCost(event: PricingEvent): EventCost | null {
   const cacheWriteOneHourRate = rateValue(tier.rates.cacheWriteOneHourInputTokens, cacheWriteOneHourTokens)
   const outputRate = rateValue(tier.rates.outputTokens, outputTokens)
   if (inputRate === null || cachedRate === null || cacheWriteRate === null || cacheWriteOneHourRate === null || outputRate === null) return null
-  const amountUsd = (uncachedInputTokens * inputRate + cachedInputTokens * cachedRate + cacheWriteStandardTokens * cacheWriteRate + cacheWriteOneHourTokens * cacheWriteOneHourRate + outputTokens * outputRate) / snapshot.unit.quantity
-  return Number.isFinite(amountUsd) ? { amountUsd, snapshotId: snapshot.id } : null
+  const perUnit = (value: number): number => value / snapshot.unit.quantity
+  const baseInputRate = tier.rates.inputTokens
+  const cacheSavingsUsd = typeof baseInputRate === 'number' ? perUnit(cachedInputTokens * (baseInputRate - cachedRate) - cacheWriteStandardTokens * (cacheWriteRate - baseInputRate) - cacheWriteOneHourTokens * (cacheWriteOneHourRate - baseInputRate)) : 0
+  const components: CostComponents = { uncachedInputUsd: perUnit(uncachedInputTokens * inputRate), cacheReadUsd: perUnit(cachedInputTokens * cachedRate), cacheWriteUsd: perUnit(cacheWriteStandardTokens * cacheWriteRate), cacheWriteOneHourUsd: perUnit(cacheWriteOneHourTokens * cacheWriteOneHourRate), outputUsd: perUnit(outputTokens * outputRate), cacheSavingsUsd }
+  const amountUsd = perUnit(uncachedInputTokens * inputRate + cachedInputTokens * cachedRate + cacheWriteStandardTokens * cacheWriteRate + cacheWriteOneHourTokens * cacheWriteOneHourRate + outputTokens * outputRate)
+  return Number.isFinite(amountUsd) && Number.isFinite(cacheSavingsUsd) ? { amountUsd, snapshotId: snapshot.id, components } : null
 }
 
 function emptyAggregate(totalEvents = 0): MutableCost {
-  return { amountUsd: 0, pricedEvents: 0, totalEvents, snapshotIds: new Set<string>(), pricingSnapshotIds: new Set<string>() }
+  return { amountUsd: 0, components: zeroComponents(), pricedEvents: 0, totalEvents, snapshotIds: new Set<string>(), pricingSnapshotIds: new Set<string>() }
 }
 
 export function costKey(sourceId: string, model: string): string { return `${sourceId}\u0000${model}` }
@@ -110,7 +116,8 @@ function publicEstimate(aggregate: MutableCost): CostEstimate {
     pricedEvents: aggregate.pricedEvents,
     totalEvents: aggregate.totalEvents,
     snapshotIds: [...aggregate.snapshotIds].sort(),
-    pricingSnapshotIds: [...aggregate.pricingSnapshotIds].sort()
+    pricingSnapshotIds: [...aggregate.pricingSnapshotIds].sort(),
+    components: aggregate.pricedEvents > 0 ? { ...aggregate.components } : null
   }
 }
 
@@ -133,12 +140,12 @@ export function summarizeCosts(events: readonly PricingEvent[]): CostSummary {
     }
     const estimate = estimateEventCost(event)
     if (estimate) {
-      total.amountUsd += estimate.amountUsd
-      total.pricedEvents += 1
-      total.snapshotIds.add(estimate.snapshotId)
-      series.amountUsd += estimate.amountUsd
-      series.pricedEvents += 1
-      series.snapshotIds.add(estimate.snapshotId)
+      for (const aggregate of [total, series]) {
+        aggregate.amountUsd += estimate.amountUsd
+        aggregate.pricedEvents += 1
+        aggregate.snapshotIds.add(estimate.snapshotId)
+        for (const key of Object.keys(aggregate.components) as Array<keyof CostComponents>) aggregate.components[key] += estimate.components[key]
+      }
       const snapshot = pricingCatalog.snapshots.find((item) => item.id === estimate.snapshotId)
       if (snapshot) snapshots.set(snapshot.id, snapshotInfo(snapshot))
     }
