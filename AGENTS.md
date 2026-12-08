@@ -105,8 +105,8 @@
   scan, and "Show on dashboard" / "Include in statistics" switches; a hidden
   source disappears from the dashboard and is also left out of statistics.
   The Changelog section renders the root `CHANGELOG.md` (bundled with Vite
-  `?raw` and parsed by `src/renderer/src/changelog.ts`) grouped by version
-  with `New`, `Improved`, `Fixed`, `Pricing`, and `Platform` badges.
+  `?raw` and parsed by `src/renderer/src/changelog.ts`) as a per-version
+  accordion (only the installed version is expanded by default) with `New`, `Improved`, `Fixed`, `Pricing`, and `Platform` badges.
   `tests/changelog.test.ts` requires the newest `CHANGELOG.md` section to
   match `package.json`, so every version bump must add a changelog section
   in the same change; the release workflow runs that test.

@@ -9,7 +9,7 @@ match `package.json`; the test suite and release workflow enforce this.
 ### New
 - Settings use a full-width layout with sidebar sections for Harnesses, Data refresh, Updates, Data & reset, Changelog, and About.
 - The Harnesses table shows each source's status and last scan, with switches for dashboard visibility and statistics.
-- The in-app changelog lists the changes in each version.
+- The in-app changelog lists the changes in each version, with the installed version expanded.
 - The About section links to the GitHub repository.
 
 ### Improved

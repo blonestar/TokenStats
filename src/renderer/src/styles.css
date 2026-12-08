@@ -235,16 +235,22 @@ button:focus-visible { outline: 3px solid #e9f4ff; outline-offset: 3px; }
 .about-identity a:focus-visible { outline: 2px solid #68aef1; outline-offset: 2px; border-radius: 2px; }
 .about-list { margin: 18px 0 0; }
 .changelog { margin: 4px 0 0; padding: 0; list-style: none; }
-.changelog-release { padding: 18px 0; border-bottom: 1px solid #1f2d40; }
-.changelog-release:last-child { padding-bottom: 0; border-bottom: 0; }
-.changelog-release header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
-.changelog-release h3 { margin: 0; font-size: 16px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.changelog-release time { color: #94a5ba; font-size: 12px; }
-.changelog-release header a { margin-left: auto; color: #79baf8; font-size: 12px; text-decoration: none; }
-.changelog-release header a:hover { color: #a9d3fb; text-decoration: underline; }
-.changelog-release header a:focus-visible { outline: 2px solid #68aef1; outline-offset: 2px; border-radius: 2px; }
+.changelog-release { border-bottom: 1px solid #1f2d40; }
+.changelog-release:last-child { border-bottom: 0; }
+.changelog-toggle { display: flex; width: 100%; flex-wrap: wrap; align-items: center; gap: 10px; padding: 13px 6px; border: 0; border-radius: 6px; background: transparent; color: #e3ebf5; text-align: left; cursor: pointer; }
+.changelog-toggle:hover { background: #142131; }
+.changelog-toggle:focus-visible { outline: 2px solid #68aef1; outline-offset: -2px; }
+.changelog-chevron { width: 14px; height: 14px; flex: 0 0 auto; color: #94a5ba; transition: transform .15s; }
+.changelog-release.is-open .changelog-chevron { transform: rotate(90deg); }
+.changelog-version { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.changelog-toggle time { color: #94a5ba; font-size: 12px; }
+.changelog-counts { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.changelog-panel { padding: 0 6px 16px 30px; }
+.changelog-panel > a { display: inline-block; margin-top: 12px; color: #79baf8; font-size: 12px; text-decoration: none; }
+.changelog-panel > a:hover { color: #a9d3fb; text-decoration: underline; }
+.changelog-panel > a:focus-visible { outline: 2px solid #68aef1; outline-offset: 2px; border-radius: 2px; }
 .changelog-installed { padding: 2px 7px; border: 1px solid #3a6389; border-radius: 99px; background: #16263a; color: #bfe3ff; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.changelog-release ul { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.changelog-release ul { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 0; padding: 0; list-style: none; }
 .changelog-release ul li { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: baseline; gap: 12px; color: #dbe5f0; font-size: 13px; line-height: 1.5; }
 .change-badge { justify-self: start; padding: 1px 7px; border: 1px solid; border-radius: 5px; font-size: 10px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
 .change-badge.is-new { border-color: rgba(103, 183, 255, .45); background: rgba(103, 183, 255, .12); color: #9fd0ff; }
