@@ -247,7 +247,7 @@ export const copilotProvider: ProviderModule = {
     const copilotHome = sourceRoot(env.COPILOT_HOME, join(home, '.copilot'))
     const otelFile = sourceRoot(env.COPILOT_OTEL_FILE_EXPORTER_PATH, join(copilotHome, 'otel', 'tokenstats.jsonl'))
     const storeFile = join(copilotHome, 'session-store.db')
-    return [{ ...SOURCE_DEFINITION, parserVersion: PARSER_VERSION, root: join(copilotHome, 'session-state'), scan: (store, root) => scanCopilot(store, root, otelFile, storeFile) }]
+    return [{ ...SOURCE_DEFINITION, parserVersion: PARSER_VERSION, root: join(copilotHome, 'session-state'), scan: (store, root) => scanCopilot(store, root, otelFile, storeFile), countFiles: (root) => files(root).length, relatedFiles: [{ label: 'OTel file', path: otelFile }, { label: 'Session store', path: storeFile }] }]
   }
 }
 export { PARSER_VERSION, SOURCE_ID }

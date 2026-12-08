@@ -307,3 +307,25 @@ button:focus-visible { outline: 3px solid #e9f4ff; outline-offset: 3px; }
   .reset-steps { grid-template-columns: 1fr; }
   .settings-section-header { flex-direction: column; gap: 12px; }
 }
+
+.empty-state-help { margin: 16px 0 0 !important; font-size: 12px; }
+.link-button { padding: 0; border: 0; background: none; color: #79baf8; font: inherit; text-decoration: underline; cursor: pointer; }
+.link-button:hover { color: #a9d3fb; }
+.link-button:focus-visible { outline: 2px solid #68aef1; outline-offset: 2px; border-radius: 2px; }
+.report-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid #233247; border-radius: 12px; background: #101a27; color: #eff5fc; box-shadow: 0 24px 80px rgba(0, 0, 0, .5); }
+.report-dialog::backdrop { background: rgba(5, 10, 17, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.report-dialog-body { display: flex; flex-direction: column; gap: 8px; padding: 22px 24px 20px; }
+.report-dialog-body header { padding-bottom: 12px; margin-bottom: 6px; border-bottom: 1px solid #1f2d40; }
+.report-dialog-body h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+.report-privacy { margin: 8px 0 0; padding: 9px 11px; border-left: 3px solid #68aef1; background: #0d1622; color: #cbd7e4; font-size: 12px; line-height: 1.5; }
+.report-dialog-body label { margin-top: 6px; color: #dbe5f0; font-size: 13px; font-weight: 650; }
+.report-required, .report-optional { margin-left: 6px; color: #94a5ba; font-size: 11px; font-weight: 500; }
+.report-dialog-body textarea { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid #2b3d55; border-radius: 7px; background: #0a1019; color: #eff5fc; font: inherit; font-size: 13px; line-height: 1.45; resize: vertical; }
+.report-dialog-body textarea:focus-visible { outline: 2px solid #68aef1; outline-offset: 1px; }
+.report-notice { margin: 6px 0 0; padding: 9px 11px; border-left: 3px solid #e8c36a; background: #2a2416; color: #f6e6bd; font-size: 12px; line-height: 1.5; }
+.report-preview { margin-top: 6px; border: 1px solid #1f2d40; border-radius: 8px; background: #0d1622; }
+.report-preview summary { padding: 9px 11px; color: #cbd7e4; font-size: 12px; font-weight: 650; cursor: pointer; }
+.report-preview pre { max-height: 280px; margin: 0; padding: 10px 12px; overflow: auto; border-top: 1px solid #1f2d40; color: #dbe5f0; font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-status { margin: 6px 0 0; color: #9fd7a8; font-size: 12px; }
+.report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.report-actions-spacer { flex: 1 1 auto; }

@@ -18,6 +18,7 @@ import { DEFAULT_REFRESH_SETTINGS, DEFAULT_SOURCE_SETTINGS, DEFAULT_UPDATE_SETTI
 import tokenStatsIcon from '../../../assets/icons/64x64.png'
 import { isCustomRange, loadDashboardPreferences, saveDashboardPreferences, type DashboardChartType } from './dashboard-preferences'
 import { exact, scanDate, sourceIndicatorClass, sourceReady, sourceStatusNote } from './format'
+import { ReportProblemDialog } from './ReportProblemDialog'
 import { SettingsPage } from './settings/SettingsPage'
 import { UpdateAction } from './update-action'
 import './styles.css'
@@ -135,6 +136,7 @@ function App(): React.JSX.Element {
   const [refreshSettings, setRefreshSettings] = useState<RefreshSettings>(DEFAULT_REFRESH_SETTINGS)
   const [sourceSettings, setSourceSettings] = useState<SourceSettings>(DEFAULT_SOURCE_SETTINGS)
   const [resetting, setResetting] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [chartType, setChartType] = useState<DashboardChartType>(preferences.chartType)
@@ -329,7 +331,7 @@ function App(): React.JSX.Element {
 
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
-    {view === 'settings' ? <SettingsPage version={version} sources={data.sources} sourceSettings={sourceSettings} onToggleSourceVisible={toggleSourceVisible} onToggleSourceIncluded={toggleSourceIncluded} refreshSettings={refreshSettings} onRefreshSettings={refreshSettingsAction} scanning={scanning} resetting={resetting} onScan={scan} onReset={resetAndReimport} updateState={updateState} onUpdateAction={updateAction} onCheckForUpdates={checkForUpdates} onUpdateSettings={updateSettingsAction} /> : <>
+    {view === 'settings' ? <SettingsPage version={version} sources={data.sources} sourceSettings={sourceSettings} onToggleSourceVisible={toggleSourceVisible} onToggleSourceIncluded={toggleSourceIncluded} refreshSettings={refreshSettings} onRefreshSettings={refreshSettingsAction} scanning={scanning} resetting={resetting} onScan={scan} onReset={resetAndReimport} updateState={updateState} onUpdateAction={updateAction} onCheckForUpdates={checkForUpdates} onUpdateSettings={updateSettingsAction} onReportProblem={() => setReportOpen(true)} /> : <>
     <section className="period-row" aria-label="Usage period">
       <div className="period-controls">
         <div className="segmented-control">
@@ -346,10 +348,11 @@ function App(): React.JSX.Element {
       {loading && <span className="refreshing" aria-live="polite">Refreshing data…</span>}
     </section>
 
-    {noIncludedSources ? <NoSourcesState hasVisibleSources={visibleSources.length > 0} onOpenSettings={() => setView('settings')} /> : data.eventCount === 0 ? <EmptyState data={data} scanning={busy} onScan={scan} /> : <DashboardView data={data} chartType={chartType} setChartType={setChartType} />}
+    {noIncludedSources ? <NoSourcesState hasVisibleSources={visibleSources.length > 0} onOpenSettings={() => setView('settings')} /> : data.eventCount === 0 ? <EmptyState data={data} scanning={busy} onScan={scan} onReportProblem={() => setReportOpen(true)} /> : <DashboardView data={data} chartType={chartType} setChartType={setChartType} />}
     </>}
     {view === 'dashboard' && <SourceFooter sources={visibleSources} excludedSourceIds={sourceSettings.excludedSourceIds} onToggle={(sourceId) => toggleSourceIncluded(sourceId).catch(() => setError('Source settings could not be saved.'))} />}
     {resetting && <ScanOverlay />}
+    <ReportProblemDialog open={reportOpen} onClose={() => setReportOpen(false)} />
     <RefreshBubble refreshing={scanning && !resetting && scanState.reason !== 'automatic'} refreshed={refreshedAt !== null} />
   </main>
 }
@@ -380,11 +383,11 @@ function NoSourcesState({ hasVisibleSources, onOpenSettings }: { hasVisibleSourc
   return <section className="empty-state"><p className="section-kicker">No sources selected</p><h2>No harnesses are included in statistics</h2><p>{description}</p>{!hasVisibleSources && <button className="scan-button" onClick={onOpenSettings}>Open settings</button>}</section>
 }
 
-function EmptyState({ data, scanning, onScan }: { data: Dashboard; scanning: boolean; onScan: () => Promise<void> }): React.JSX.Element {
+function EmptyState({ data, scanning, onScan, onReportProblem }: { data: Dashboard; scanning: boolean; onScan: () => Promise<void>; onReportProblem: () => void }): React.JSX.Element {
   const hasScanned = data.sources.some((source) => source.status !== 'not scanned' || source.lastSuccessfulScan !== null)
   const title = hasScanned ? 'No usage in this date range' : 'Ready for a first private scan'
   const description = hasScanned ? `No recorded token usage was found for ${humanRange(data)}. Try another period or refresh local sources for newly available history. TokenStats never stores prompt or response content.` : 'Refresh local Codex, Claude Code, and GitHub Copilot/local assistant histories to import token metadata. TokenStats never stores prompt or response content.'
-  return <section className="empty-state"><p className="section-kicker">{hasScanned ? 'No usage recorded for this period' : 'No usage data yet'}</p><h2>{title}</h2><p>{description}</p><button className="scan-button" onClick={() => void onScan()} disabled={scanning} aria-busy={scanning}>{scanning ? 'Refreshing local data…' : 'Refresh local sources'}</button></section>
+  return <section className="empty-state"><p className="section-kicker">{hasScanned ? 'No usage recorded for this period' : 'No usage data yet'}</p><h2>{title}</h2><p>{description}</p><button className="scan-button" onClick={() => void onScan()} disabled={scanning} aria-busy={scanning}>{scanning ? 'Refreshing local data…' : 'Refresh local sources'}</button><p className="empty-state-help">Expected usage here? <button type="button" className="link-button" onClick={onReportProblem}>Report a problem</button></p></section>
 }
 function DashboardView({ data, chartType, setChartType }: { data: Dashboard; chartType: DashboardChartType; setChartType: (type: DashboardChartType) => void }): React.JSX.Element {
   const labels = useMemo(() => bucketLabels(data), [data])

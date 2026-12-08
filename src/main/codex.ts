@@ -321,7 +321,7 @@ export function codexHome(home: string, env: NodeJS.ProcessEnv, path: PathApi = 
 export const codexProvider: ProviderModule = {
   id: 'codex',
   definition: SOURCE_DEFINITION,
-  discover: ({ home, env }) => [{ ...SOURCE_DEFINITION, parserVersion: PARSER_VERSION, root: codexHome(home, env), scan: scanCodex }],
+  discover: ({ home, env }) => [{ ...SOURCE_DEFINITION, parserVersion: PARSER_VERSION, root: codexHome(home, env), scan: scanCodex, countFiles: (root) => rolloutFiles(root).length }],
   migrations: [codexThreadKeyMigration]
 }
 
