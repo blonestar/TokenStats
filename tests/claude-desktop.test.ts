@@ -7,6 +7,8 @@ import { TokenDatabase } from '../src/main/database'
 import { currentSources, providerMigrations, sourceDefinitions } from '../src/main/providers/registry'
 
 const transcript = readFileSync(join(__dirname, 'fixtures', 'claude-desktop.jsonl'), 'utf8')
+// Another session: event IDs come from the API message ID, so a different session also needs its own message IDs.
+const session = (sessionId: string): string => transcript.replaceAll('desktop-cli-session-a', sessionId).replaceAll('msg-desktop-', `msg-${sessionId}-`)
 const cleanup: Array<{ db: TokenDatabase; directory: string }> = []
 afterEach(() => { while (cleanup.length) { const item = cleanup.pop()!; item.db.close(); rmSync(item.directory, { recursive: true, force: true }) } })
 
@@ -53,9 +55,9 @@ describe('Claude Desktop discovery', () => {
     const { db, directory } = setup()
     const userData = join(directory, 'Claude')
     write(join(userData, ...cowork), transcript)
-    write(join(userData, ...localChat), transcript.replaceAll('desktop-cli-session-a', 'desktop-cli-session-b'))
-    write(join(userData, ...codeTabMetadata), transcript.replaceAll('desktop-cli-session-a', 'code-tab-metadata'))
-    write(join(directory, 'config', 'projects', 'slug', 'cli.jsonl'), transcript.replaceAll('desktop-cli-session-a', 'cli-session-c'))
+    write(join(userData, ...localChat), session('desktop-cli-session-b'))
+    write(join(userData, ...codeTabMetadata), session('code-tab-metadata'))
+    write(join(directory, 'config', 'projects', 'slug', 'cli.jsonl'), session('cli-session-c'))
     const [source] = currentSources(join(directory, 'home'), { CLAUDE_CONFIG_DIR: join(directory, 'config'), CLAUDE_USER_DATA_DIR: userData }, process.platform).filter((item) => item.providerId === 'claude')
     expect(source.root).toBe(join(directory, 'config', 'projects'))
     expect(source.scan(db, source.root)).toMatchObject({ files: 3, events: 6 })
@@ -86,9 +88,9 @@ describe('Claude Desktop discovery', () => {
     const { db, directory } = setup()
     const root = join(directory, 'Claude', 'local-agent-mode-sessions')
     write(join(root, ...cowork.slice(1)), transcript)
-    write(join(root, 'account-a', 'org-a', 'local_session-a', 'outputs', 'notes.jsonl'), transcript.replaceAll('desktop-cli-session-a', 'not-a-transcript'))
-    write(join(root, 'account-a', 'org-a', 'local_session-a', '.claude', 'todos', 'list.jsonl'), transcript.replaceAll('desktop-cli-session-a', 'not-a-transcript'))
-    write(join(directory, 'elsewhere', '.claude', 'projects', 'slug', 'linked.jsonl'), transcript.replaceAll('desktop-cli-session-a', 'linked-session'))
+    write(join(root, 'account-a', 'org-a', 'local_session-a', 'outputs', 'notes.jsonl'), session('not-a-transcript'))
+    write(join(root, 'account-a', 'org-a', 'local_session-a', '.claude', 'todos', 'list.jsonl'), session('not-a-transcript'))
+    write(join(directory, 'elsewhere', '.claude', 'projects', 'slug', 'linked.jsonl'), session('linked-session'))
     symlinkSync(join(directory, 'elsewhere'), join(root, 'account-a', 'org-a', 'local_linked'))
     const roots = [{ key: 'desktop-default/local-agent-mode-sessions', path: root, layout: 'desktop' as const }, { key: 'desktop-3p/local-agent-mode-sessions', path: join(directory, 'Claude-3p', 'local-agent-mode-sessions'), layout: 'desktop' as const }, { key: '', path: join(directory, 'missing', 'projects'), layout: 'projects' as const }]
     expect(scanClaudeRoots(db, roots)).toMatchObject({ files: 1, events: 2, warnings: [] })
@@ -99,11 +101,11 @@ describe('Claude Desktop discovery', () => {
     const { db, directory } = setup()
     const cli = join(directory, 'claude', 'projects')
     const desktop = join(directory, 'Claude', 'local-agent-mode-sessions')
-    write(join(cli, 'readable', 'cli.jsonl'), transcript.replaceAll('desktop-cli-session-a', 'cli-readable'))
-    write(join(cli, 'root-owned', 'cli.jsonl'), transcript.replaceAll('desktop-cli-session-a', 'cli-hidden'))
-    write(join(cli, 'readable', 'unreadable-file.jsonl'), transcript.replaceAll('desktop-cli-session-a', 'cli-hidden-file'))
+    write(join(cli, 'readable', 'cli.jsonl'), session('cli-readable'))
+    write(join(cli, 'root-owned', 'cli.jsonl'), session('cli-hidden'))
+    write(join(cli, 'readable', 'unreadable-file.jsonl'), session('cli-hidden-file'))
     write(join(desktop, ...cowork.slice(1)), transcript)
-    write(join(desktop, 'account-a', 'org-b', 'local_session-z', '.claude', 'projects', 'slug', 'x.jsonl'), transcript.replaceAll('desktop-cli-session-a', 'desktop-hidden'))
+    write(join(desktop, 'account-a', 'org-b', 'local_session-z', '.claude', 'projects', 'slug', 'x.jsonl'), session('desktop-hidden'))
     const denied = [join(cli, 'root-owned'), join(cli, 'readable', 'unreadable-file.jsonl'), join(desktop, 'account-a', 'org-b')]
     for (const path of denied) chmodSync(path, 0)
     try {

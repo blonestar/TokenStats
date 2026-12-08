@@ -87,7 +87,7 @@ describe('diagnostics collector', () => {
     expect(report.recentScanRuns).toHaveLength(3)
     expect(report.recentScanRuns.flatMap((run) => run.warnings)).toContain('Skipped malformed or invalid Claude usage record.')
     expect(report.settings.excludedSourceIds).toEqual(['copilot-current-user'])
-    expect(report.database.schemaVersion).toBe(8)
+    expect(report.database.schemaVersion).toBe(9)
     expect(report.system).toMatchObject({ display: 'x11', gpu: { gpu_compositing: 'enabled' } })
     expect(Object.keys(report.system.gpu)).toEqual(['gpu_compositing'])
     expectNoLeaks(report, base)

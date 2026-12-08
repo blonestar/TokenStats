@@ -12,6 +12,10 @@ export type UsageEvent = TokenUsage & {
   parserVersion: string
   model: string
   included?: boolean
+  // Usage a harness reports only in session totals, not as a per-request record (for example Claude Code compaction calls).
+  supplemental?: boolean
+  // Count of server-side web search requests; stored for reference and not priced.
+  webSearchRequests?: number | null
 }
 
 export type SourceDefinition = {
@@ -69,6 +73,9 @@ export interface IngestionStore {
   getFileSignature(sourceId: string, relativeFile: string): string | null
   setFileSignature(sourceId: string, relativeFile: string, signature: string): void
   resetFileTracking(sourceId: string, relativeFile: string): void
+  findEvents(sourceId: string, eventIds: readonly string[]): UsageEvent[]
+  deleteEvents(sourceId: string, eventIds: readonly string[]): number
+  sessionEvents(sourceId: string, sessionId: string): UsageEvent[]
   writeFile(sourceId: string, relativeFile: string, cursor: number, events: UsageEvent[], updateExisting?: boolean): number
   reconcileSnapshot(sourceId: string, relativeFile: string, cursor: number, events: UsageEvent[]): number
   activateFile(sourceId: string, relativeFile: string): number

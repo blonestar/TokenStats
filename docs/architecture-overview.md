@@ -228,12 +228,15 @@ validation and diagnostics.
 The implemented Fedora slice scans current-user Codex
 `${CODEX_HOME:-~/.codex}/sessions` and `archived_sessions`,
 Claude Code `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`, and experimental GitHub
-Copilot `${COPILOT_HOME:-~/.copilot}/session-state`. Claude accepts only
-assistant-message usage, supports both `session_id` and `sessionId` record
-fields, and persists opaque file IDs rather than content or project/file paths.
-It normalizes Anthropic's uncached input, cache-read, and cache-write counts
-to the inclusive input total, and stores the one-hour cache-write count as
-non-content metadata when the source provides a consistent TTL breakdown.
+Copilot `${COPILOT_HOME:-~/.copilot}/session-state`. Claude reads
+assistant-message usage, prefers `sessionId` over `session_id`, and persists
+opaque file IDs rather than content or project/file paths. It normalizes
+Anthropic's uncached input, cache-read, and cache-write counts to the
+inclusive input total, stores the one-hour cache-write count as non-content
+metadata when the source provides a consistent TTL breakdown, and stores
+thinking tokens as reasoning output. Repeated message lines merge by message
+ID. Usage that appears only in `cost-state` session totals (compaction and
+background calls) is added as supplemental events (`docs/claude-usage.md`).
 Copilot selects per-request usage records, session-store rows, or the latest
 cumulative snapshot per session as described above. Only sessions from CLI
 versions before 1.0.101 without store rows or a snapshot leave input/cache

@@ -21,7 +21,9 @@ reads complete per-request usage from CLI session-state events and the CLI
 session store without user setup ([copilot-usage.md](copilot-usage.md)), and
 also supports the optional CLI OTel JSONL file. The Codex adapter counts
 each model request once across rewritten, forked, and archived rollouts
-([codex-usage.md](codex-usage.md)). A controlled
+([codex-usage.md](codex-usage.md)). The Claude Code adapter counts each
+message once and adds compaction and background usage that appears only in
+Claude Code's session totals ([claude-usage.md](claude-usage.md)). A controlled
 live OTel smoke run passed on the current Fedora host; this remains
 runtime-surface-specific; most
 behavior described by these documents remains proposed rather than implemented.

@@ -123,6 +123,7 @@ button { font: inherit; }
 .cost-split .is-write-1h { background: #ff8f66; }
 .cost-split .is-output { background: #b79cff; }
 .model-cache { color: #63d3a1; }
+.model-supplemental { color: #e0b45c; }
 .category-list div { display: flex; flex-direction: column; gap: 2px; }
 .category-list span, .token-breakdown > p { color: #9dafc3; font-size: 10px; }
 .category-list strong { font-size: 12px; font-variant-numeric: tabular-nums; }

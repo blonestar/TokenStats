@@ -25,7 +25,7 @@ type PricingSnapshot = {
   models: PricingModel[]
 }
 type PricingCatalog = { format: string; formatVersion: number; snapshots: PricingSnapshot[] }
-type PricingEvent = Pick<UsageEvent, 'sourceId' | 'model' | 'occurredAt' | 'inputTokens' | 'outputTokens' | 'cachedInputTokens' | 'cacheWriteInputTokens' | 'cacheWriteOneHourInputTokens' | 'reasoningOutputTokens'>
+type PricingEvent = Pick<UsageEvent, 'sourceId' | 'model' | 'occurredAt' | 'inputTokens' | 'outputTokens' | 'cachedInputTokens' | 'cacheWriteInputTokens' | 'cacheWriteOneHourInputTokens' | 'reasoningOutputTokens'> & { supplemental?: boolean | number }
 type MutableCost = { amountUsd: number; components: CostComponents; pricedEvents: number; totalEvents: number; snapshotIds: Set<string>; pricingSnapshotIds: Set<string> }
 
 const pricingCatalog = catalog as PricingCatalog
@@ -62,7 +62,12 @@ function snapshotForEvent(event: PricingEvent): PricingSnapshot | undefined {
   return snapshot && modelFor(snapshot, event.model) ? snapshot : undefined
 }
 
-function tierFor(model: PricingModel, inputTokens: number): PricingTier | undefined {
+// A supplemental event sums several requests of unknown size, so a tier is known only when the sum stays within the lowest tier.
+function tierFor(model: PricingModel, inputTokens: number, aggregate: boolean): PricingTier | undefined {
+  if (aggregate && model.tiers.length > 1) {
+    const lowest = model.tiers.find((tier) => tier.minimumInputTokens === undefined || tier.minimumInputTokens === 0)
+    return lowest && (lowest.maximumInputTokens === undefined || inputTokens <= lowest.maximumInputTokens) ? lowest : undefined
+  }
   return model.tiers.find((tier) => (tier.minimumInputTokens === undefined || inputTokens >= tier.minimumInputTokens) && (tier.maximumInputTokens === undefined || inputTokens <= tier.maximumInputTokens))
 }
 
@@ -82,7 +87,7 @@ export function estimateEventCost(event: PricingEvent): EventCost | null {
   const reasoningOutputTokens = validCount(event.reasoningOutputTokens, false)
   if (!model || inputTokens === null || outputTokens === null || cachedInputTokens === null || cacheWriteInputTokens === null || reasoningOutputTokens === null) return null
   if ((event.cacheWriteOneHourInputTokens != null && detailedOneHourInputTokens === null) || (detailedOneHourInputTokens !== null && detailedOneHourInputTokens > cacheWriteInputTokens) || cachedInputTokens + cacheWriteInputTokens > inputTokens || reasoningOutputTokens > outputTokens) return null
-  const tier = tierFor(model, inputTokens)
+  const tier = tierFor(model, inputTokens, Boolean(event.supplemental))
   if (!tier || snapshot.unit.metric !== 'tokens' || snapshot.unit.quantity <= 0) return null
   const uncachedInputTokens = inputTokens - cachedInputTokens - cacheWriteInputTokens
   const cacheWriteOneHourTokens = detailedOneHourInputTokens ?? 0
