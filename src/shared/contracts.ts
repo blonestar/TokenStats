@@ -12,7 +12,9 @@ export type DashboardRange = { start: string; end: string; startLabel: string; e
 export type DashboardTrend = TokenUsage & { bucket: string; model: string; sourceId: string; eventCount: number }
 export type DashboardModelTotal = TokenUsage & { model: string; sourceId: string; eventCount: number; estimatedCost: CostEstimate }
 export type SourceStatus = 'healthy' | 'otel enabled' | 'otel file present' | 'session-state fallback' | 'not found' | 'error' | 'not scanned'
-export type DashboardSource = { sourceId: string; providerId: string; label: string; status: SourceStatus; lastSuccessfulScan: string | null; filesScanned: number; eventsImported: number; warnings: Warning[] }
+export type DashboardSource = { sourceId: string; providerId: string; label: string; status: SourceStatus; lastSuccessfulScan: string | null; filesScanned: number; eventsImported: number; warnings: Warning[]; visible: boolean; included: boolean }
+export type SourceSettings = { hiddenSourceIds: string[]; excludedSourceIds: string[] }
+export const DEFAULT_SOURCE_SETTINGS: SourceSettings = { hiddenSourceIds: [], excludedSourceIds: [] }
 export type Dashboard = {
   period: DashboardPeriod
   range: DashboardRange
@@ -52,6 +54,8 @@ export interface TokenStatsApi {
   getScanState(): Promise<ScanState>
   getRefreshSettings(): Promise<RefreshSettings>
   setRefreshSettings(settings: RefreshSettings): Promise<RefreshSettings>
+  getSourceSettings(): Promise<SourceSettings>
+  setSourceSettings(settings: SourceSettings): Promise<SourceSettings>
   resetDatabase(): Promise<ResetDatabaseResult>
   getUpdateState(): Promise<UpdateState>
   setUpdateSettings(settings: UpdateSettings): Promise<UpdateState>

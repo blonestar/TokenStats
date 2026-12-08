@@ -14,7 +14,7 @@ import {
   type ChartOptions
 } from 'chart.js'
 import { Bar, Line, Pie } from 'react-chartjs-2'
-import { DEFAULT_REFRESH_SETTINGS, DEFAULT_UPDATE_SETTINGS, IDLE_SCAN_STATE, REFRESH_INTERVAL_MINUTES, UPDATE_INTERVAL_HOURS, type CostEstimate, type CustomDateRange, type Dashboard, type DashboardPreset, type DashboardPeriod, type DashboardQuery, type RefreshSettings, type ScanState, type UpdateSettings, type UpdateState } from '../../shared/contracts'
+import { DEFAULT_REFRESH_SETTINGS, DEFAULT_SOURCE_SETTINGS, DEFAULT_UPDATE_SETTINGS, IDLE_SCAN_STATE, REFRESH_INTERVAL_MINUTES, UPDATE_INTERVAL_HOURS, type CostEstimate, type CustomDateRange, type Dashboard, type DashboardPreset, type DashboardPeriod, type DashboardQuery, type RefreshSettings, type ScanState, type SourceSettings, type UpdateSettings, type UpdateState } from '../../shared/contracts'
 import tokenStatsIcon from '../../../assets/icons/64x64.png'
 import { isCustomRange, loadDashboardPreferences, saveDashboardPreferences, type DashboardChartType } from './dashboard-preferences'
 import './styles.css'
@@ -54,6 +54,7 @@ const costTitle = (estimate: CostEstimate, data: Dashboard): string => `${costTe
 const dayKey = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const seriesKey = (sourceId: string, model: string): string => `${sourceId}\u0000${model}`
 const seriesColor = (index: number): string => chartPalette[index] ?? `hsl(${Math.round((index * 137.508) % 360)} 76% 62%)`
+const toggleId = (ids: string[], id: string): string[] => ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]
 const sourceLabel = (data: Dashboard, sourceId: string): string => data.sources.find((source) => source.sourceId === sourceId)?.label ?? sourceId
 const modelLabel = (model: string): string => model === 'Unknown' ? 'Model unavailable' : model
 const unknownModelNote = 'The source log did not provide a model identifier for these records. Tokens are still counted, but no model price can be matched.'
@@ -149,6 +150,7 @@ function App(): React.JSX.Element {
   const [data, setData] = useState<Dashboard | null>(null)
   const [scanState, setScanState] = useState<ScanState>({ status: 'scanning', reason: 'startup' })
   const [refreshSettings, setRefreshSettings] = useState<RefreshSettings>(DEFAULT_REFRESH_SETTINGS)
+  const [sourceSettings, setSourceSettings] = useState<SourceSettings>(DEFAULT_SOURCE_SETTINGS)
   const [resetting, setResetting] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -170,6 +172,7 @@ function App(): React.JSX.Element {
   }, [])
   useEffect(() => {
     void window.tokenStats.getRefreshSettings().then(setRefreshSettings).catch(() => undefined)
+    void window.tokenStats.getSourceSettings().then(setSourceSettings).catch(() => undefined)
   }, [])
 
   const queryFor = (nextPeriod = period, nextRange = customRange): DashboardQuery => nextPeriod === 'custom' ? { period: 'custom', ...nextRange } : nextPeriod
@@ -315,10 +318,24 @@ function App(): React.JSX.Element {
     }
   }
 
+  const sourceSettingsAction = async (nextSettings: SourceSettings): Promise<void> => {
+    setSourceSettings(nextSettings)
+    try {
+      setSourceSettings(await window.tokenStats.setSourceSettings(nextSettings))
+    } catch {
+      setError('Source settings could not be saved.')
+    }
+    await load(queryFor())
+  }
+  const toggleSourceIncluded = (sourceId: string): Promise<void> => sourceSettingsAction({ ...sourceSettings, excludedSourceIds: toggleId(sourceSettings.excludedSourceIds, sourceId) })
+  const toggleSourceVisible = (sourceId: string): Promise<void> => sourceSettingsAction({ ...sourceSettings, hiddenSourceIds: toggleId(sourceSettings.hiddenSourceIds, sourceId) })
+
   if (!data && loading) return <main className="initial-loading" aria-busy="true" />
   if (!data) return <main className="loading" role="alert">Dashboard data is unavailable.</main>
 
   const busy = scanning || resetting
+  const visibleSources = data.sources.filter((source) => !sourceSettings.hiddenSourceIds.includes(source.sourceId))
+  const noIncludedSources = visibleSources.every((source) => sourceSettings.excludedSourceIds.includes(source.sourceId))
   return <main className="app-shell" aria-busy={busy}>
     <header className="topbar">
       <div className="brand">
@@ -326,7 +343,7 @@ function App(): React.JSX.Element {
         <div><div className="brand-title"><h1>TokenStats</h1><span className="app-version" aria-label={version ? `Version ${version}` : 'Application version'}>v{version ?? '…'}</span><span className="app-by">by Bojan</span><UpdateAction state={updateState} onAction={updateAction} /></div><p>Local usage metadata only — no prompt or response content stored.</p></div>
       </div>
       <div className="header-actions">
-        <span className="source-summary">{data.sources.filter((source) => sourceReady(source.status)).length} of {data.sources.length} sources ready</span>
+        <span className="source-summary">{visibleSources.filter((source) => sourceReady(source.status)).length} of {visibleSources.length} sources ready</span>
         <nav className="segmented-control view-nav" aria-label="Application view"><button onClick={() => setView('dashboard')} aria-current={view === 'dashboard' ? 'page' : undefined}>Dashboard</button><button onClick={() => setView('settings')} aria-current={view === 'settings' ? 'page' : undefined}>Settings</button></nav>
         <button className="scan-button" onClick={() => void scan()} disabled={busy} aria-busy={busy}>{busy ? 'Refreshing local data…' : 'Refresh local sources'}</button>
       </div>
@@ -334,7 +351,7 @@ function App(): React.JSX.Element {
 
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
-    {view === 'settings' ? <SettingsView resetting={resetting} scanning={scanning} onScan={scan} refreshSettings={refreshSettings} onRefreshSettings={refreshSettingsAction} onReset={resetAndReimport} updateState={updateState} onUpdateAction={updateAction} onCheckForUpdates={checkForUpdates} onUpdateSettings={updateSettingsAction} /> : <>
+    {view === 'settings' ? <SettingsView sources={data.sources} sourceSettings={sourceSettings} onToggleSourceVisible={toggleSourceVisible} resetting={resetting} scanning={scanning} onScan={scan} refreshSettings={refreshSettings} onRefreshSettings={refreshSettingsAction} onReset={resetAndReimport} updateState={updateState} onUpdateAction={updateAction} onCheckForUpdates={checkForUpdates} onUpdateSettings={updateSettingsAction} /> : <>
     <section className="period-row" aria-label="Usage period">
       <div className="period-controls">
         <div className="segmented-control">
@@ -351,9 +368,9 @@ function App(): React.JSX.Element {
       {loading && <span className="refreshing" aria-live="polite">Refreshing data…</span>}
     </section>
 
-    {data.eventCount === 0 ? <EmptyState data={data} scanning={busy} onScan={scan} /> : <DashboardView data={data} chartType={chartType} setChartType={setChartType} />}
+    {noIncludedSources ? <NoSourcesState hasVisibleSources={visibleSources.length > 0} onOpenSettings={() => setView('settings')} /> : data.eventCount === 0 ? <EmptyState data={data} scanning={busy} onScan={scan} /> : <DashboardView data={data} chartType={chartType} setChartType={setChartType} />}
     </>}
-    <SourceFooter data={data} />
+    <SourceFooter sources={visibleSources} excludedSourceIds={sourceSettings.excludedSourceIds} onToggle={toggleSourceIncluded} />
     {resetting && <ScanOverlay />}
     <RefreshBubble refreshing={scanning && !resetting && scanState.reason !== 'automatic'} refreshed={refreshedAt !== null} />
   </main>
@@ -380,6 +397,11 @@ function ScanOverlay(): React.JSX.Element {
   </div>
 }
 
+function NoSourcesState({ hasVisibleSources, onOpenSettings }: { hasVisibleSources: boolean; onOpenSettings: () => void }): React.JSX.Element {
+  const description = hasVisibleSources ? 'Every visible harness is excluded from statistics. Click a source card below to include it again.' : 'Every harness is hidden. Choose which harnesses to show in Settings.'
+  return <section className="empty-state"><p className="section-kicker">No sources selected</p><h2>No harnesses are included in statistics</h2><p>{description}</p>{!hasVisibleSources && <button className="scan-button" onClick={onOpenSettings}>Open settings</button>}</section>
+}
+
 function EmptyState({ data, scanning, onScan }: { data: Dashboard; scanning: boolean; onScan: () => Promise<void> }): React.JSX.Element {
   const hasScanned = data.sources.some((source) => source.status !== 'not scanned' || source.lastSuccessfulScan !== null)
   const title = hasScanned ? 'No usage in this date range' : 'Ready for a first private scan'
@@ -396,13 +418,20 @@ function updateDateLabel(value: string | null): string {
   return Number.isNaN(date.getTime()) ? 'Not checked yet' : scanDate.format(date)
 }
 
-function SettingsView({ resetting, scanning, onScan, refreshSettings, onRefreshSettings, onReset, updateState, onUpdateAction, onCheckForUpdates, onUpdateSettings }: { resetting: boolean; scanning: boolean; onScan: () => Promise<void>; refreshSettings: RefreshSettings; onRefreshSettings: (changes: Partial<RefreshSettings>) => Promise<void>; onReset: () => Promise<void>; updateState: UpdateState; onUpdateAction: () => Promise<void>; onCheckForUpdates: () => Promise<void>; onUpdateSettings: (changes: Partial<UpdateSettings>) => Promise<void> }): React.JSX.Element {
+function SettingsView({ sources, sourceSettings, onToggleSourceVisible, resetting, scanning, onScan, refreshSettings, onRefreshSettings, onReset, updateState, onUpdateAction, onCheckForUpdates, onUpdateSettings }: { sources: Dashboard['sources']; sourceSettings: SourceSettings; onToggleSourceVisible: (sourceId: string) => Promise<void>; resetting: boolean; scanning: boolean; onScan: () => Promise<void>; refreshSettings: RefreshSettings; onRefreshSettings: (changes: Partial<RefreshSettings>) => Promise<void>; onReset: () => Promise<void>; updateState: UpdateState; onUpdateAction: () => Promise<void>; onCheckForUpdates: () => Promise<void>; onUpdateSettings: (changes: Partial<UpdateSettings>) => Promise<void> }): React.JSX.Element {
   const checkDisabled = ['unsupported', 'checking', 'available', 'downloading', 'downloaded', 'installing'].includes(updateState.status)
   const supported = updateState.status !== 'unsupported'
   const settings = updateState.settings
   return <section className="settings-page" aria-labelledby="settings-title">
     <p className="section-kicker">Settings</p>
     <h2 id="settings-title">Application settings</h2>
+    <article className="settings-card source-settings-card">
+      <div className="settings-card-content">
+        <h3>Harnesses</h3>
+        <p>Choose which harnesses appear on the dashboard. Hidden harnesses are left out of statistics and the tray summary, but their local history keeps being imported, so showing one again restores its full history.</p>
+        <div className="source-preferences">{sources.map((source) => <label className="settings-option" key={source.sourceId}><span><strong>{source.label}</strong><small>{source.status}</small></span><input type="checkbox" checked={!sourceSettings.hiddenSourceIds.includes(source.sourceId)} onChange={() => void onToggleSourceVisible(source.sourceId)} aria-label={`Show ${source.label}`} /></label>)}</div>
+      </div>
+    </article>
     <article className="settings-card refresh-settings-card">
       <div className="settings-card-content">
         <h3>Local data refresh</h3>
@@ -500,8 +529,9 @@ function ModelBreakdown({ data, models, total, colors, activeModel, onModelHover
   return <article className="model-panel"><div className="panel-heading"><div><p className="section-kicker">Model breakdown</p><h2>Where tokens went</h2></div></div><div className="model-list">{models.map((model) => { const key = seriesKey(model.sourceId, model.model); const value = tokens(model.totalTokens); const share = total > 0 ? (value / total) * 100 : 0; const unknown = model.model === 'Unknown'; return <div className={`model-row${activeModel === key ? ' is-active' : ''}`} key={`${model.model}-${model.sourceId}`} role="button" tabIndex={0} aria-pressed={activeModel === key} onMouseEnter={() => onModelHover(key)} onMouseLeave={() => onModelHover(null)} onFocus={() => onModelHover(key)} onBlur={() => onModelHover(null)} onKeyDown={(event) => { if (event.key === 'Escape') onModelHover(null) }}><span className="model-dot" style={{ backgroundColor: colors.get(key) }} aria-hidden="true" /><div className="model-name"><strong title={unknown ? unknownModelNote : undefined}>{seriesLabel(data, model.sourceId, model.model)}</strong><span>{exact(model.eventCount)} {model.eventCount === 1 ? 'event' : 'events'} · {share.toFixed(1)}%</span>{unknown && <small>Model identifier missing in source log</small>}</div><div className="model-value"><strong title={`${exact(value)} tokens`}>{exact(value)}</strong><span>{compact(value)} tokens</span><span className={`model-cost is-${model.estimatedCost.coverage}`} title={unknown ? unknownModelNote : costTitle(model.estimatedCost, data)}>{costText(model.estimatedCost)}</span></div></div> })}</div></article>
 }
 
-function SourceFooter({ data }: { data: Dashboard }): React.JSX.Element {
-  return <footer className="source-footer" aria-label="Local source status"><p className="section-kicker">Local source status</p><div className="source-status-list">{data.sources.map((source) => <section className="source-status" key={source.sourceId}><div><strong>{source.label}</strong><span className={`source-indicator is-${source.status.replaceAll(' ', '-')}`}>{source.status}</span></div><span>{source.lastSuccessfulScan ? `Last successful scan ${scanDate.format(new Date(source.lastSuccessfulScan))}` : 'Not scanned yet'}</span><span>{exact(source.filesScanned)} files · {exact(source.eventsImported)} new events</span><small>{sourceStatusNote(source.status)}</small>{source.warnings.length > 0 && <div className="warnings" role="status">{source.warnings.map((warning, index) => <span key={`${warning.message}-${index}`}>{warning.message}{warning.count > 1 ? ` (${warning.count})` : ''}</span>)}</div>}</section>)}</div></footer>
+function SourceFooter({ sources, excludedSourceIds, onToggle }: { sources: Dashboard['sources']; excludedSourceIds: string[]; onToggle: (sourceId: string) => Promise<void> }): React.JSX.Element | null {
+  if (sources.length === 0) return null
+  return <footer className="source-footer" aria-label="Local source status"><p className="section-kicker">Local source status · click a source to include or exclude it from statistics</p><div className="source-status-list">{sources.map((source) => { const included = !excludedSourceIds.includes(source.sourceId); return <section className={`source-status${included ? '' : ' is-excluded'}`} key={source.sourceId} role="button" tabIndex={0} aria-pressed={included} aria-label={`${source.label}: ${included ? 'included in' : 'excluded from'} statistics`} title={included ? 'Click to exclude from statistics' : 'Click to include in statistics'} onClick={() => void onToggle(source.sourceId)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void onToggle(source.sourceId) } }}><div><strong>{source.label}</strong>{included ? <span className={`source-indicator is-${source.status.replaceAll(' ', '-')}`}>{source.status}</span> : <span className="source-indicator is-excluded">excluded</span>}</div><span>{source.lastSuccessfulScan ? `Last successful scan ${scanDate.format(new Date(source.lastSuccessfulScan))}` : 'Not scanned yet'}</span><span>{exact(source.filesScanned)} files · {exact(source.eventsImported)} new events</span><small>{sourceStatusNote(source.status)}</small>{source.warnings.length > 0 && <div className="warnings" role="status">{source.warnings.map((warning, index) => <span key={`${warning.message}-${index}`}>{warning.message}{warning.count > 1 ? ` (${warning.count})` : ''}</span>)}</div>}</section> })}</div></footer>
 }
 
 createRoot(document.getElementById('root')!).render(<App />)
