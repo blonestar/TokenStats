@@ -6,7 +6,8 @@ import type { Warning } from '../shared/contracts'
 import type { IngestionStore, ProviderLocation, ProviderMigration, SourceDefinition, UsageEvent } from './ingestion/contracts'
 import type { ProviderModule } from './providers/contracts'
 import { sourceRoot } from './providers/discovery'
-import { parseCostState, reconcileSessionTotals, type SessionTotals } from './claude-session-totals'
+import { parseCostState, reconcileSessionTotals, type SessionTotals, type UsageCounters } from './claude-session-totals'
+import { emptySums, errorCode, formatSums, listCounts, safeName, tally, usageFieldSet, type Detail } from './diagnostics/details'
 
 const SOURCE_ID = 'claude-current-user'
 const PARSER_VERSION = 'claude-jsonl-v5'
@@ -65,7 +66,7 @@ const larger = (left: number | null | undefined, right: number | null | undefine
 // Streamed messages repeat on several lines, and older CLIs wrote partial output first: each token field keeps its largest
 // value, the event keeps its earliest time (with that line's session and file), and the model of the latest line.
 // A row from an earlier parser version may carry an outdated session, so it never wins a tie.
-function mergeClaudeEvents(stored: UsageEvent, line: ClaudeUsageEvent): ClaudeUsageEvent {
+export function mergeClaudeEvents(stored: UsageEvent, line: ClaudeUsageEvent): ClaudeUsageEvent {
   const earlier = stored.occurredAt < line.occurredAt || (stored.occurredAt === line.occurredAt && stored.parserVersion === PARSER_VERSION) ? stored : line
   const uncached = (event: UsageEvent): number | null => event.inputTokens == null ? null : Math.max(0, event.inputTokens - (event.cachedInputTokens ?? 0) - (event.cacheWriteInputTokens ?? 0))
   const cacheWriteInputTokens = larger(stored.cacheWriteInputTokens, line.cacheWriteInputTokens)
@@ -219,6 +220,119 @@ export function claudeLocations(roots: readonly ClaudeRoot[]): ProviderLocation[
   })
 }
 
+const KNOWN_USAGE_FIELDS = new Set(['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens', 'output_tokens_details'])
+const REQUIRED_USAGE_FIELDS = ['input_tokens', 'output_tokens']
+
+/** Why an assistant record with a usage object was not imported; mirrors the checks in `extractClaudeEvent`. */
+function skipReason(record: Json): string {
+  const message = object(record.message)
+  if (!text(record.sessionId) && !text(record.session_id)) return 'no session ID'
+  if (!timestamp(record.timestamp)) return 'no timestamp'
+  if (message?.role !== 'assistant') return 'not an assistant message'
+  if (!text(message.model, 100)) return 'no model'
+  if (!text(message.id) && !text(record.uuid)) return 'no message ID'
+  return 'no token fields'
+}
+
+/**
+ * Facts for problem reports: Claude Code versions and entry points, assistant usage lines imported or skipped and
+ * why, unknown usage token fields, models, and token totals of the transcripts and their session totals to set beside
+ * the stored events. Every transcript is read, but only lines that mention usage or session totals are parsed.
+ */
+export function claudeDetails(roots: readonly ClaudeRoot[]): Detail[] {
+  const walk = emptyTally()
+  const unreadableFiles = new Map<string, number>()
+  const versions = new Map<string, number>()
+  const entrypoints = new Map<string, number>()
+  const skipped = new Map<string, number>()
+  const fieldSets = new Map<string, number>()
+  const models = new Map<string, number>()
+  const messages = new Map<string, ClaudeUsageEvent>()
+  // Latest cumulative counters per session and model; cost-state values only grow within a session.
+  const sessionTotals = new Map<string, UsageCounters>()
+  let transcripts = 0
+  let bytes = 0
+  let usageLines = 0
+  let costStates = 0
+  let invalidCostStates = 0
+  let malformed = 0
+  for (const root of roots) {
+    for (const file of rootFiles(root, walk)) {
+      let content: Buffer
+      try { content = readFileSync(file) } catch (error) { tally(unreadableFiles, errorCode(error)); continue }
+      transcripts += 1
+      bytes += content.length
+      let version: string | null = null
+      let entrypoint: string | null = null
+      for (let position = 0; position < content.length;) {
+        const end = content.indexOf(10, position) < 0 ? content.length : content.indexOf(10, position)
+        const line = content.subarray(position, end)
+        position = end + 1
+        const costState = line.includes('"cost-state"')
+        if (!costState && !line.includes('"usage"')) continue
+        let record: Json
+        try { record = JSON.parse(line.toString('utf8')) as Json } catch { malformed += 1; continue }
+        if (record.type === 'cost-state') {
+          costStates += 1
+          try {
+            const state = parseCostState(record)
+            if (!state) { invalidCostStates += 1; continue }
+            for (const [model, counters] of state.models) {
+              const key = `${state.sessionId}\0${model}`
+              const previous = sessionTotals.get(key)
+              sessionTotals.set(key, previous ? Object.fromEntries(Object.entries(counters).map(([name, value]) => [name, Math.max(value, previous[name as keyof UsageCounters])])) as UsageCounters : counters)
+            }
+          } catch { invalidCostStates += 1 }
+          continue
+        }
+        const usage = object(object(record.message)?.usage)
+        if (record.type !== 'assistant' || !usage) continue
+        usageLines += 1
+        version = text(record.version, 40) ?? version
+        entrypoint = text(record.entrypoint, 40) ?? entrypoint
+        tally(fieldSets, usageFieldSet(usage, KNOWN_USAGE_FIELDS, REQUIRED_USAGE_FIELDS))
+        let event: ClaudeUsageEvent | null
+        try { event = extractClaudeEvent(record, '', 0) } catch { tally(skipped, 'invalid token numbers'); continue }
+        if (!event) { tally(skipped, skipReason(record)); continue }
+        const earlier = messages.get(event.eventId)
+        messages.set(event.eventId, earlier ? { ...mergeClaudeEvents(earlier, event), legacyEventId: earlier.legacyEventId } : event)
+      }
+      if (version) tally(versions, safeName(version))
+      if (entrypoint) tally(entrypoints, safeName(entrypoint))
+    }
+  }
+  const transcriptSums = emptySums()
+  for (const event of messages.values()) {
+    tally(models, safeName(event.model))
+    transcriptSums.input += event.inputTokens ?? 0
+    transcriptSums.cacheRead += event.cachedInputTokens ?? 0
+    transcriptSums.cacheWrite += event.cacheWriteInputTokens ?? 0
+    transcriptSums.output += event.outputTokens ?? 0
+    transcriptSums.reasoning += event.reasoningOutputTokens ?? 0
+  }
+  const totalSums = emptySums()
+  for (const counters of sessionTotals.values()) {
+    const cacheWrite = counters.cacheWriteFiveMinute + counters.cacheWriteOneHour
+    totalSums.input += counters.uncached + counters.cacheRead + cacheWrite
+    totalSums.cacheRead += counters.cacheRead
+    totalSums.cacheWrite += cacheWrite
+    totalSums.output += counters.output
+    totalSums.reasoning += counters.thinking
+  }
+  return [
+    { label: 'transcripts read', value: `${transcripts} · ${Math.round(bytes / 1024 / 1024)} MB · unreadable files ${listCounts(unreadableFiles)} · unreadable folders ${walk.unreadable}` },
+    { label: 'Claude Code versions (latest per transcript)', value: listCounts(versions) },
+    { label: 'entry points (latest per transcript)', value: listCounts(entrypoints) },
+    { label: 'assistant usage lines', value: `${usageLines} · ${messages.size} unique messages · ${malformed} malformed usage lines` },
+    { label: 'skipped usage lines', value: listCounts(skipped) },
+    { label: 'usage fields', value: listCounts(fieldSets) },
+    { label: 'models (unique messages)', value: listCounts(models) },
+    { label: 'tokens in transcripts', value: formatSums(transcriptSums) },
+    { label: 'session totals (cost-state)', value: `${costStates} records · ${new Set([...sessionTotals.keys()].map((key) => key.split('\0')[0])).size} sessions · ${invalidCostStates} invalid` },
+    { label: 'tokens in session totals', value: formatSums(totalSums) }
+  ]
+}
+
 export function scanClaudeFile(db: IngestionStore, root: string, file: string, warnings: Warning[], sessionTotals: SessionTotals[] = [], rootKey = ''): number {
   const fileId = opaqueClaudeFileId(relative(root, file).replaceAll('\\', '/'), rootKey)
   const content = readFileSync(file)
@@ -322,7 +436,8 @@ export const claudeProvider: ProviderModule = {
       root: join(configRoot, 'projects'),
       scan: (store, root) => scanClaudeRoots(store, roots(root)),
       countFiles: (root) => roots(root).reduce((total, item) => total + rootFiles(item).length, 0),
-      locations: (root) => claudeLocations(roots(root))
+      locations: (root) => claudeLocations(roots(root)),
+      details: (root) => claudeDetails(roots(root))
     }]
   },
   migrations: [claudeLegacyFileMigration, claudeInclusiveInputMigration]

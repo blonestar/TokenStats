@@ -75,6 +75,36 @@ corrupt, or differently shaped store is skipped with at most one warning.
 Usage-record fields other than model, timestamp, identifiers, and token counts,
 such as reasoning summaries and premium-request costs, are not stored.
 
+## Problem reports
+
+The source adds these facts to a problem report (`copilotDetails` in
+`src/main/copilot.ts`, through the `ProviderSource.details` hook):
+
+- `events.jsonl` files and their size, folders whose name is not a usable
+  session ID, and unreadable files by error code
+- the `copilotVersion` of each session's `session.start`
+- usage records: `session.usage_record`, `session.shutdown`, token-bearing
+  `session.usage_checkpoint`, and `assistant.message` with `outputTokens`
+- the view chosen for each session: per-request records, session store,
+  session snapshot, output-only fallback, or no usage
+- unknown token fields (`+name`) or missing required fields (`-name`) in
+  `session.usage_record` usage
+- models and token totals of the chosen views, to compare with the stored
+  events
+- the session store: missing, unreadable with an error code, missing
+  allowlisted columns, or its row and session counts
+- the OTel file: missing, or its lines, chat lines, complete spans, and
+  invalid lines
+
+The facts run the same parser and view selection as a scan, without writing.
+On the reference host (56 sessions, 16 MB) they take about 0.2 s. No session
+IDs, request IDs, content, or folder names are reported.
+
+Every source section of the report also lists the stored side: token sums,
+supplemental events, events per parser version, the most frequent models, and
+the number of files with an import cursor. Rows of an earlier parser version
+next to current ones show a migration or rebuild that has not finished.
+
 ## Known gaps
 
 - Resume, compaction, subagent, and forked sessions in the per-request record

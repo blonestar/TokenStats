@@ -60,6 +60,17 @@ export type DiagnosticsPathProbe = { path: string; exists: boolean; kind: 'direc
 export type DiagnosticsSourceLocation = { label: string; path: string; exists: boolean; transcripts: number; unreadable: number; sessionFolders: number | null; transcriptFolders: number | null }
 /** A provider-specific fact for problem reports: counts, versions, or field numbers, never content or paths. */
 export type DiagnosticsDetail = { label: string; value: string }
+/** Sums of the stored usage of one source, to set beside the token totals a provider finds in its files. */
+export type DiagnosticsStoredUsage = {
+  tokens: { input: number; cacheRead: number; cacheWrite: number; output: number; reasoning: number; total: number }
+  supplementalEvents: number
+  /** Events per parser version; rows from an earlier version show an unfinished migration or rebuild. */
+  eventsByParser: Record<string, number>
+  /** The most frequent models with their event counts. */
+  eventsByModel: Record<string, number>
+  /** Files with an import cursor, to set beside the matching-file count. */
+  trackedFiles: number
+}
 export type DiagnosticsSource = {
   sourceId: string
   label: string
@@ -78,6 +89,7 @@ export type DiagnosticsSource = {
   includedEvents: number
   firstEventAt: string | null
   lastEventAt: string | null
+  stored: DiagnosticsStoredUsage
   recentRunWarnings: number
   envOverrides: Record<string, boolean>
 }

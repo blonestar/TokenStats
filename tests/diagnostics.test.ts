@@ -7,7 +7,7 @@ import { collectDiagnostics, type DiagnosticsInput } from '../src/main/diagnosti
 import { currentSources } from '../src/main/providers/registry'
 import { scanAllSources } from '../src/main/scan'
 import { DEFAULT_REFRESH_SETTINGS, DEFAULT_UPDATE_SETTINGS } from '../src/shared/contracts'
-import { formatProblemReport } from '../src/shared/problem-report'
+import { formatDiagnostics, formatProblemReport } from '../src/shared/problem-report'
 
 const USER = 'tsuser-k7q'
 const SECRETS = ['CLAUDE-PROMPT-SENTINEL', 'CLAUDE-CONTENT-SENTINEL', 'must-not-persist', 'acme-secret-project', 'secret-session-name', 'ghp_FAKE_TOKEN_VALUE', 'override-folder-value', 'claude-session-a', USER]
@@ -27,7 +27,7 @@ function write(file: string, content: string): void {
 
 type Shape = { platform: NodeJS.Platform; homeParent: string[]; env?: (home: string, base: string) => NodeJS.ProcessEnv }
 
-function fixture(shape: Shape): { input: DiagnosticsInput; home: string; base: string } {
+function fixture(shape: Shape): { input: DiagnosticsInput; home: string; base: string; database: TokenDatabase } {
   const base = mkdtempSync(join(tmpdir(), 'tokenstats-diagnostics-'))
   const home = join(base, ...shape.homeParent, USER)
   const env = { GITHUB_TOKEN: 'ghp_FAKE_TOKEN_VALUE', ...shape.env?.(home, base) }
@@ -53,7 +53,7 @@ function fixture(shape: Shape): { input: DiagnosticsInput; home: string; base: s
     updateStatus: 'unsupported',
     errors: []
   }
-  return { input, home, base }
+  return { input, home, base, database }
 }
 
 function expectNoLeaks(value: unknown, base: string): void {
@@ -93,6 +93,26 @@ describe('diagnostics collector', () => {
     expect(Object.keys(report.system.gpu)).toEqual(['gpu_compositing'])
     expectNoLeaks(report, base)
     expectNoLeaks(formatProblemReport({ summary: 'Zero usage', details: '' }, report), base)
+  })
+
+  it.runIf(posixHost)('reports stored token sums, events per parser version and model, and tracked files beside the file facts', () => {
+    const { input, base, database } = fixture({ platform: 'linux', homeParent: ['home'] })
+    // A row left by an earlier parser version, with a model name that is not a plain identifier.
+    database.db.prepare("INSERT INTO usage_events(event_id,source_id,session_id,occurred_at,input_tokens,output_tokens,cached_input_tokens,cache_write_input_tokens,reasoning_output_tokens,total_tokens,relative_file,byte_offset,parser_version,model,inserted_at) VALUES('legacy','codex-current-user','acme-secret-project','2026-07-01T00:00:00.000Z',1000,100,400,0,10,1100,'acme-secret-project',0,'codex-jsonl-v2','model with spaces; acme-secret-project','2026-07-01T00:00:00.000Z')").run()
+    const report = collectDiagnostics({ ...input, snapshot: database.diagnosticsSnapshot() })
+    const codex = report.sources.find((source) => source.sourceId === 'codex-current-user')!
+    expect(codex.stored.eventsByParser).toEqual({ 'codex-jsonl-v4': 2, 'codex-jsonl-v2': 1 })
+    expect(codex.stored.eventsByModel).toMatchObject({ other: 1 })
+    expect(codex.stored.trackedFiles).toBe(codex.matchingFiles)
+    expect(codex.stored.tokens.input).toBeGreaterThan(1000)
+    expect(codex.details.map(({ label }) => label)).toContain('final cumulative tokens, threads without parent')
+    const claude = report.sources.find((source) => source.sourceId === 'claude-current-user')!
+    expect(claude.details.find(({ label }) => label === 'assistant usage lines')?.value).toMatch(/^\d+ · \d+ unique messages · 0 malformed usage lines$/)
+    const text = formatDiagnostics(report)
+    expect(text).toContain('  stored events by parser: codex-jsonl-v2 ×1, codex-jsonl-v4 ×2 · tracked files 2')
+    expect(text).toMatch(/ {2}stored tokens: input \d+ \(cache read \d+, cache write \d+\) · output \d+ \(reasoning \d+\) · total \d+ · 0 supplemental events/)
+    expectNoLeaks(report, base)
+    expectNoLeaks(text, base)
   })
 
   it.runIf(posixHost)('names override variables instead of their values and reports only whether they are set', () => {
