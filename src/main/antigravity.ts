@@ -8,7 +8,7 @@ import type { ProviderModule } from './providers/contracts'
 
 const SOURCE_ID = 'antigravity-current-user'
 const PARSER_VERSION = 'antigravity-sqlite-v1'
-const SOURCE_DEFINITION: SourceDefinition = { sourceId: SOURCE_ID, providerId: 'antigravity', label: 'Antigravity CLI', kind: 'antigravity' }
+const SOURCE_DEFINITION: SourceDefinition = { sourceId: SOURCE_ID, providerId: 'antigravity', label: 'Antigravity CLI (experimental)', kind: 'antigravity' }
 const MAX_WARNINGS = 20
 const CONVERSATION_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.db$/i
 

@@ -24,7 +24,7 @@ credentials, and raw logs are not stored.
 - Codex usage counted once per model request, including compaction requests,
   forked threads, and archived sessions.
 - Complete GitHub Copilot CLI usage, including active sessions, with no setup; optional OTel support.
-- Antigravity CLI (`agy`, the successor of Gemini CLI) usage per model request,
+- Experimental: Antigravity CLI (`agy`, the successor of Gemini CLI) usage per model request,
   read from its conversation databases in `~/.gemini/antigravity-cli`; tokens
   only, with no cost estimate yet.
 - Dashboard with time periods, custom date ranges, and Line/Bar/Pie charts.

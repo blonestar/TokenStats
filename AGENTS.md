@@ -82,8 +82,9 @@
 - Current-user scanning covers Codex `${CODEX_HOME:-~/.codex}/sessions` and
   `archived_sessions`, Claude Code
   `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`, Claude Desktop session storage,
-  GitHub Copilot `${COPILOT_HOME:-~/.copilot}/session-state`, and Antigravity
-  CLI `~/.gemini/antigravity-cli/conversations/<uuid>.db`. The
+  GitHub Copilot `${COPILOT_HOME:-~/.copilot}/session-state`, and experimental
+  Antigravity CLI `~/.gemini/antigravity-cli/conversations/<uuid>.db` (label
+  "Antigravity CLI (experimental)"). The
   `antigravity-sqlite-v1` parser (`src/main/antigravity.ts`, described in
   `docs/antigravity-usage.md`) opens each conversation database read-only and
   decodes only token counts, `response_model`, `response_id`, and

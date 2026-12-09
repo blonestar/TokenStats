@@ -1,6 +1,6 @@
 # Antigravity CLI usage ingestion
 
-Status: Implemented adapter with synthetic fixture coverage and a read-only
+Status: Experimental adapter (shown as "Antigravity CLI (experimental)") with synthetic fixture coverage and a read-only
 check against one real Antigravity CLI conversation database on the current
 Fedora host (Gemini 3.6 Flash, August 2026)
 
@@ -9,6 +9,8 @@ Audience: TokenStats contributors maintaining the Antigravity provider
 Google replaced Gemini CLI with Antigravity CLI (`agy`). TokenStats reads the
 usage that `agy` stores for each conversation. The source ID is
 `antigravity-current-user`, and the parser version is `antigravity-sqlite-v1`.
+The source is labeled experimental until the parser has been checked against
+more conversations, models, and platforms.
 
 ## Where the data is
 
