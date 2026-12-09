@@ -158,6 +158,12 @@ INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, datetime(
       this.db.exec('ALTER TABLE usage_events ADD COLUMN supplemental INTEGER NOT NULL DEFAULT 0; ALTER TABLE usage_events ADD COLUMN web_search_requests INTEGER')
       this.db.prepare("INSERT INTO schema_migrations(version, applied_at) VALUES(9, datetime('now'))").run()
     })()
+    const hasV10 = this.db.prepare('SELECT 1 FROM schema_migrations WHERE version=10').get()
+    if (!hasV10) this.db.transaction(() => {
+      // Every dashboard and tray query filters by occurred_at; without this index each one reads the whole table.
+      this.db.exec('CREATE INDEX IF NOT EXISTS usage_events_occurred_at ON usage_events(occurred_at)')
+      this.db.prepare("INSERT INTO schema_migrations(version, applied_at) VALUES(10, datetime('now'))").run()
+    })()
     const applied = this.db.prepare('SELECT 1 FROM provider_migrations WHERE migration_id=? AND version=?')
     const record = this.db.prepare('INSERT INTO provider_migrations(migration_id,version,applied_at) VALUES(?,?,?)')
     for (const migration of this.providerMigrations) {
@@ -307,5 +313,7 @@ INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, datetime(
       for (const table of dataTables) this.db.prepare(`DELETE FROM ${table}`).run()
     })()
   }
+  // Changes whenever another connection, such as the scan worker, commits to the database.
+  dataVersion(): number { return Number(this.db.pragma('data_version', { simple: true })) }
   close(): void { this.db.close() }
 }

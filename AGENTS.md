@@ -68,7 +68,9 @@
   provider-migration ledger; schema version 7 adds the non-content Claude
   one-hour cache-write token count; schema version 8 adds a
   `(source_id, session_id)` index; schema version 9 adds the non-content
-  `supplemental` flag and `web_search_requests` count. A provider migration may declare
+  `supplemental` flag and `web_search_requests` count; schema version 10 adds a
+  `usage_events(occurred_at)` index, which every dashboard and tray period
+  query uses. Pricing caches each source/model/date snapshot selection. A provider migration may declare
   `requiresBackup`; the backup is verified before the migration runs. The registered
   `claude-file-identifiers@1` migration converts any legacy Claude file
   references to opaque IDs; `claude-inclusive-input@1` (with a verified
@@ -274,10 +276,16 @@
   `worker_threads` worker (`src/main/scan-worker.ts`, started by
   `src/main/scan-runner.ts`) with its own SQLite connection; the database uses
   WAL so the main process keeps answering dashboard IPC during a scan. The
-  renderer shows retained data immediately, a small bottom-right bubble while
-  a startup or manual scan runs, and a "Data refreshed" bubble for three
+  renderer shows retained data immediately (the dashboard layout with
+  placeholder blocks until the first query returns, and while a startup or
+  manual scan runs with no usage in the period yet), a small bottom-right
+  bubble while a startup or manual scan runs, and a "Data refreshed" bubble for three
   seconds afterwards (automatic refreshes show it only when new events were
-  imported). Only the reset/re-import path keeps the full-screen blurred
+  imported). While a scan runs, the main process checks SQLite
+  `data_version` every 1.5 seconds and sends `tokenstats:dataChanged` when
+  the worker committed data; the renderer then reloads the dashboard without
+  the refreshing indicator, so usage appears while later files and harnesses
+  are still scanned. Only the reset/re-import path keeps the full-screen blurred
   progress overlay. Main-process tests replace the worker runner with the
   in-process `tests/support/in-process-scan.ts`. Settings persist automatic local-data
   refresh (enabled by default at 1 minute; supported intervals are 1, 5, 10,
@@ -410,7 +418,7 @@ readiness.
 ## Verification and handoff
 
 - The current executable checks are `pnpm test`, `pnpm typecheck`, `pnpm build`,
-  `pnpm release:check-version --stable-only -- v0.1.20`,
+  `pnpm release:check-version --stable-only -- v0.1.21`,
   `pnpm package:linux`, and `pnpm package:linux:rpm`. Run `pnpm package:win`
   and `scripts/validate-windows-package.ps1` on a Windows runner; the current
   Fedora host cannot execute that validation. Windows CI run `34980761042`

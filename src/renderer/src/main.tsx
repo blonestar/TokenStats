@@ -161,9 +161,13 @@ function App(): React.JSX.Element {
   }, [])
 
   const queryFor = (nextPeriod = period, nextRange = customRange): DashboardQuery => nextPeriod === 'custom' ? { period: 'custom', ...nextRange } : nextPeriod
-  const load = async (query = queryFor()): Promise<void> => {
+  const loadsInFlight = useRef(0)
+  // A quiet load refreshes the visible numbers without the "Refreshing data…" indicator.
+  const load = async (query = queryFor(), { quiet = false } = {}): Promise<void> => {
+    if (quiet && loadsInFlight.current > 0) return
     const requestId = ++requestSequence.current
-    setLoading(true)
+    loadsInFlight.current += 1
+    if (!quiet) setLoading(true)
     try {
       const nextData = await window.tokenStats.getDashboard(query)
       if (requestId === requestSequence.current) setData(nextData)
@@ -171,6 +175,7 @@ function App(): React.JSX.Element {
     } catch {
       if (requestId === requestSequence.current) setError('Dashboard data is unavailable.')
     } finally {
+      loadsInFlight.current -= 1
       if (requestId === requestSequence.current) setLoading(false)
     }
   }
@@ -191,6 +196,7 @@ function App(): React.JSX.Element {
     })
     return unsubscribe
   }, [period, customRange.startDate, customRange.endDate])
+  useEffect(() => window.tokenStats.onDataChanged(() => { void load(queryFor(), { quiet: true }) }), [period, customRange.startDate, customRange.endDate])
   useEffect(() => {
     const unsubscribe = window.tokenStats.onScanState((nextState) => {
       if (nextState.reason) scanReason.current = nextState.reason
@@ -322,18 +328,20 @@ function App(): React.JSX.Element {
     }
   }
 
-  if (!data && loading) return <main className="initial-loading" aria-busy="true" />
+  const brand = <div className="brand">
+        <img src={tokenStatsIcon} alt="" width="40" height="40" />
+        <div><div className="brand-title"><h1>TokenStats</h1><span className="app-version" aria-label={version ? `Version ${version}` : 'Application version'}>v{version ?? '…'}</span><span className="app-by">by Bojan</span><UpdateAction state={updateState} onAction={updateAction} /></div><p>Local usage metadata only — no prompt or response content stored.</p></div>
+      </div>
+  if (!data && loading) return <main className="app-shell" aria-busy="true"><header className="topbar">{brand}</header><DashboardPlaceholder note="Loading local usage…" /></main>
   if (!data) return <main className="loading" role="alert">Dashboard data is unavailable.</main>
 
   const busy = scanning || resetting
+  const importing = scanning && !resetting && scanState.reason !== 'automatic'
   const visibleSources = data.sources.filter((source) => !sourceSettings.hiddenSourceIds.includes(source.sourceId))
   const noIncludedSources = visibleSources.every((source) => sourceSettings.excludedSourceIds.includes(source.sourceId))
   return <main className="app-shell" aria-busy={busy}>
     <header className="topbar">
-      <div className="brand">
-        <img src={tokenStatsIcon} alt="" width="40" height="40" />
-        <div><div className="brand-title"><h1>TokenStats</h1><span className="app-version" aria-label={version ? `Version ${version}` : 'Application version'}>v{version ?? '…'}</span><span className="app-by">by Bojan</span><UpdateAction state={updateState} onAction={updateAction} /></div><p>Local usage metadata only — no prompt or response content stored.</p></div>
-      </div>
+      {brand}
       <div className="header-actions">
         <span className="source-summary">{visibleSources.filter((source) => sourceReady(source.status)).length} of {visibleSources.length} sources ready</span>
         <nav className="segmented-control view-nav" aria-label="Application view"><button onClick={() => setView('dashboard')} aria-current={view === 'dashboard' ? 'page' : undefined}>Dashboard</button><button onClick={() => setView('settings')} aria-current={view === 'settings' ? 'page' : undefined}>Settings</button></nav>
@@ -360,12 +368,12 @@ function App(): React.JSX.Element {
       {loading && <span className="refreshing" aria-live="polite">Refreshing data…</span>}
     </section>
 
-    {noIncludedSources ? <NoSourcesState hasVisibleSources={visibleSources.length > 0} onOpenSettings={() => setView('settings')} /> : data.eventCount === 0 ? <EmptyState data={data} scanning={busy} onScan={scan} onReportProblem={() => setReportOpen(true)} /> : <DashboardView data={data} chartType={chartType} setChartType={setChartType} />}
+    {noIncludedSources ? <NoSourcesState hasVisibleSources={visibleSources.length > 0} onOpenSettings={() => setView('settings')} /> : data.eventCount === 0 && importing ? <DashboardPlaceholder note="Reading local usage. Numbers appear here as each harness is imported." /> : data.eventCount === 0 ? <EmptyState data={data} scanning={busy} onScan={scan} onReportProblem={() => setReportOpen(true)} /> : <DashboardView data={data} chartType={chartType} setChartType={setChartType} />}
     </>}
     {view === 'dashboard' && <SourceFooter sources={visibleSources} excludedSourceIds={sourceSettings.excludedSourceIds} onToggle={(sourceId) => toggleSourceIncluded(sourceId).catch(() => setError('Source settings could not be saved.'))} />}
     {resetting && <ScanOverlay />}
     <ReportProblemDialog open={reportOpen} onClose={() => setReportOpen(false)} onCaptureScreenshot={captureDashboard} />
-    <RefreshBubble refreshing={scanning && !resetting && scanState.reason !== 'automatic'} refreshed={refreshedAt !== null} />
+    <RefreshBubble refreshing={importing} refreshed={refreshedAt !== null} />
   </main>
 }
 
@@ -393,6 +401,21 @@ function ScanOverlay(): React.JSX.Element {
 function NoSourcesState({ hasVisibleSources, onOpenSettings }: { hasVisibleSources: boolean; onOpenSettings: () => void }): React.JSX.Element {
   const description = hasVisibleSources ? 'Every visible harness is excluded from statistics. Click a source card below to include it again.' : 'Every harness is hidden. Choose which harnesses to show in Settings.'
   return <section className="empty-state"><p className="section-kicker">No sources selected</p><h2>No harnesses are included in statistics</h2><p>{description}</p>{!hasVisibleSources && <button className="scan-button" onClick={onOpenSettings}>Open settings</button>}</section>
+}
+
+// Shown before the first numbers arrive: the dashboard layout with neutral blocks in place of values.
+function DashboardPlaceholder({ note }: { note: string }): React.JSX.Element {
+  const block = (className: string): React.JSX.Element => <span className={`placeholder-block ${className}`} aria-hidden="true" />
+  return <div className="dashboard-placeholder" aria-busy="true">
+    <section className="summary"><div><p className="section-kicker">Reported total</p>{block('placeholder-total')}<p className="range-label" role="status">{note}</p></div><dl>{['Events', 'Sessions', 'Active days', 'Est. API-equivalent cost'].map((label) => <div key={label}><dt>{label}</dt><dd>{block('placeholder-value')}</dd></div>)}</dl></section>
+    <section className="analytics-grid">
+      <div className="analytics-main">
+        <article className="chart-panel"><div className="panel-heading"><div><p className="section-kicker">Usage by model</p><h2>Token activity</h2></div></div><div className="chart-frame">{block('placeholder-chart')}</div></article>
+        <section className="token-breakdown"><div><p className="section-kicker">Reported fields</p><h2>Token breakdown</h2></div><div className="category-list">{['Input', 'Uncached input', 'Cache read', 'Cache write', 'Output', 'Reasoning'].map((label) => <div key={label}><span>{label}</span>{block('placeholder-value')}</div>)}</div></section>
+      </div>
+      <article className="model-panel"><div className="panel-heading"><div><p className="section-kicker">Model breakdown</p><h2>Where tokens went</h2></div></div><div className="model-list">{[0, 1, 2, 3, 4].map((row) => <div key={row} className="placeholder-row">{block('placeholder-dot')}{block('placeholder-label')}{block('placeholder-value')}</div>)}</div></article>
+    </section>
+  </div>
 }
 
 function EmptyState({ data, scanning, onScan, onReportProblem }: { data: Dashboard; scanning: boolean; onScan: () => Promise<void>; onReportProblem: () => void }): React.JSX.Element {

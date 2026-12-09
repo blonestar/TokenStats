@@ -56,10 +56,17 @@ function modelFor(snapshot: PricingSnapshot, modelId: string): PricingModel | un
   return snapshot.models.find((model) => model.matchIds.includes(modelId))
 }
 
+// The catalog is fixed at build time, so a source/model/date selection never changes; a dashboard prices every event in the period.
+const snapshotSelections = new Map<string, PricingSnapshot | undefined>()
+
 function snapshotForEvent(event: PricingEvent): PricingSnapshot | undefined {
   if (pricingCatalog.format !== 'tokenstats-api-pricing' || pricingCatalog.formatVersion !== 1) return undefined
-  const snapshot = selectLatestSnapshotForSource(pricingCatalog.snapshots, event.sourceId, event.model, event.occurredAt)
-  return snapshot && modelFor(snapshot, event.model) ? snapshot : undefined
+  const key = `${event.sourceId}\u0000${event.model}\u0000${event.occurredAt.slice(0, 10)}`
+  if (snapshotSelections.has(key)) return snapshotSelections.get(key)
+  const selected = selectLatestSnapshotForSource(pricingCatalog.snapshots, event.sourceId, event.model, event.occurredAt)
+  const snapshot = selected && modelFor(selected, event.model) ? selected : undefined
+  snapshotSelections.set(key, snapshot)
+  return snapshot
 }
 
 // A supplemental event sums several requests of unknown size, so a tier is known only when the sum stays within the lowest tier.
@@ -151,8 +158,6 @@ export function summarizeCosts(events: readonly PricingEvent[]): CostSummary {
         aggregate.snapshotIds.add(estimate.snapshotId)
         for (const key of Object.keys(aggregate.components) as Array<keyof CostComponents>) aggregate.components[key] += estimate.components[key]
       }
-      const snapshot = pricingCatalog.snapshots.find((item) => item.id === estimate.snapshotId)
-      if (snapshot) snapshots.set(snapshot.id, snapshotInfo(snapshot))
     }
     bySeries.set(key, series)
   }

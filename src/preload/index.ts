@@ -33,6 +33,11 @@ const api: TokenStatsApi = {
     ipcRenderer.on('tokenstats:scanComplete', handler)
     return () => ipcRenderer.removeListener('tokenstats:scanComplete', handler)
   },
+  onDataChanged: (listener) => {
+    const handler = () => listener()
+    ipcRenderer.on('tokenstats:dataChanged', handler)
+    return () => ipcRenderer.removeListener('tokenstats:dataChanged', handler)
+  },
   onUpdateState: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, state: Parameters<typeof listener>[0]) => listener(state)
     ipcRenderer.on('tokenstats:updateState', handler)
