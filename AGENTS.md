@@ -82,8 +82,20 @@
 - Current-user scanning covers Codex `${CODEX_HOME:-~/.codex}/sessions` and
   `archived_sessions`, Claude Code
   `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`, Claude Desktop session storage,
-  and GitHub Copilot
-  `${COPILOT_HOME:-~/.copilot}/session-state`. Copilot also reads allowlisted
+  GitHub Copilot `${COPILOT_HOME:-~/.copilot}/session-state`, and Antigravity
+  CLI `~/.gemini/antigravity-cli/conversations/<uuid>.db`. The
+  `antigravity-sqlite-v1` parser (`src/main/antigravity.ts`, described in
+  `docs/antigravity-usage.md`) opens each conversation database read-only and
+  decodes only token counts, `response_model`, `response_id`, and
+  `chat_start_metadata.created_at` from the protobuf `gen_metadata.data`
+  column (field numbers taken from the descriptors in the Antigravity harness
+  binary); it never reads the `steps` table. Input is stored inclusive of
+  cache reads and writes, thinking tokens are reasoning output, event IDs hash
+  the conversation UUID and response ID, a changed database (size/mtime of the
+  file and its WAL) is re-read and reconciled as a snapshot, and unreadable
+  databases are skipped with one aggregated warning. Antigravity has no
+  pricing snapshot, so its cost is unknown; the Antigravity IDE and the legacy
+  Gemini CLI `~/.gemini/tmp` folder are not scanned. Copilot also reads allowlisted
   numeric columns of `assistant_usage_events` in `<copilot-home>/session-store.db`
   (read-only) and the opt-in
   OTel JSONL file at `${COPILOT_OTEL_FILE_EXPORTER_PATH:-<copilot-home>/otel/tokenstats.jsonl}`.
@@ -159,7 +171,7 @@
   database. Provider parsers use the generic canonical-event and
   `IngestionStore` contracts in `src/main/ingestion/` rather than importing
   the concrete database implementation. The current registry contains Codex,
-  Claude Code, and GitHub Copilot modules; adding another provider requires a
+  Claude Code, GitHub Copilot, and Antigravity CLI modules; adding another provider requires a
   module, registry entry, fixtures/contract coverage, and reviewed pricing
   source metadata when an estimate is supported.
 - The renderer uses `chart.js` and `react-chartjs-2` for source-and-model-
@@ -390,7 +402,7 @@ the validation spikes described in `docs/`, is:
 - GitHub/GitHub Actions with CI, tag-driven builds, checksums, and draft
   releases once implementation and release work are authorized.
 
-The provider registry, canonical event boundary, and current three-provider
+The provider registry, canonical event boundary, and current four-provider
 modules are implemented in the Fedora multi-source slice. CI and tag-driven
 draft-release workflows now have verified GitHub runs with a package/tag
 version gate. `v0.1.0` is published with Linux and macOS arm64 artifacts, and
@@ -467,6 +479,12 @@ readiness.
   `tests/problem-report.test.ts` (formatting, encoding, URL length fallback),
   `tests/error-log.test.ts` (sanitized summaries, merging, size bound),
   `tests/external-links.test.ts`, and `tests/diagnostics-ipc.test.ts`.
+- `tests/antigravity.test.ts`, with the protobuf/SQLite builder in
+  `tests/support/antigravity-db.ts`, covers Antigravity CLI normalization,
+  idempotent and changed-file rescans, malformed rows, unreadable databases,
+  and the absence of stored content. The parser was also checked read-only
+  against one real `agy` conversation database on the current Fedora host
+  (9 Gemini 3.6 Flash requests).
 - `tests/claude-v5.test.ts` covers Claude repeated lines, thinking tokens,
   message IDs across sessions and the v4 re-key, differing
   `sessionId`/`session_id`, session-total remainders (compaction, side calls,

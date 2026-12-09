@@ -9,6 +9,6 @@ export function ResetSection({ busy, resetting, onReset }: { busy: boolean; rese
       <li><strong>Clear</strong><span>Removes imported events, cursors, scan history, and source status.</span></li>
       <li><strong>Re-import</strong><span>Scans the local sources again so the dashboard is rebuilt from the source logs.</span></li>
     </ol>
-    <p className="settings-footnote">Codex, Claude Code & Desktop, and GitHub Copilot source files are never changed. Harness, refresh, and update settings are kept.</p>
+    <p className="settings-footnote">Codex, Claude Code & Desktop, GitHub Copilot, and Antigravity CLI source files are never changed. Harness, refresh, and update settings are kept.</p>
   </SettingsSection>
 }

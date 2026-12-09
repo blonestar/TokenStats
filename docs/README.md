@@ -23,7 +23,9 @@ also supports the optional CLI OTel JSONL file. The Codex adapter counts
 each model request once across rewritten, forked, and archived rollouts
 ([codex-usage.md](codex-usage.md)). The Claude Code adapter counts each
 message once and adds compaction and background usage that appears only in
-Claude Code's session totals ([claude-usage.md](claude-usage.md)). A controlled
+Claude Code's session totals ([claude-usage.md](claude-usage.md)). The
+Antigravity CLI adapter reads per-request usage from its conversation
+databases ([antigravity-usage.md](antigravity-usage.md)). A controlled
 live OTel smoke run passed on the current Fedora host; this remains
 runtime-surface-specific; most
 behavior described by these documents remains proposed rather than implemented.

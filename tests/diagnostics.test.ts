@@ -84,7 +84,7 @@ describe('diagnostics collector', () => {
       expect.objectContaining({ label: 'Claude XDG config', path: '~/.config/claude', kind: 'directory', files: 1, topLevelDirectories: ['statsig'] }),
       expect.objectContaining({ label: 'Claude Desktop', path: '~/.config/Claude', kind: 'missing' })
     ])
-    expect(report.recentScanRuns).toHaveLength(3)
+    expect(report.recentScanRuns).toHaveLength(4)
     expect(report.recentScanRuns.flatMap((run) => run.warnings)).toContain('Skipped malformed or invalid Claude usage record.')
     expect(report.settings.excludedSourceIds).toEqual(['copilot-current-user'])
     expect(report.database.schemaVersion).toBe(10)

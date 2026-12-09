@@ -60,7 +60,7 @@ describe('dashboard source filtering', () => {
     const dashboard = seededDatabase().dashboard('thisMonth', now)
     expect(dashboard.totals.totalTokens).toBe(123)
     expect(dashboard.eventCount).toBe(3)
-    expect(dashboard.sources.map(({ sourceId, visible, included }) => ({ sourceId, visible, included }))).toEqual([codex, claude, copilot].map((sourceId) => ({ sourceId, visible: true, included: true })))
+    expect(dashboard.sources.map(({ sourceId, visible, included }) => ({ sourceId, visible, included }))).toEqual([codex, claude, copilot, 'antigravity-current-user'].map((sourceId) => ({ sourceId, visible: true, included: true })))
   })
 
   it('leaves excluded and hidden sources out of totals, cost, trends, and models', () => {

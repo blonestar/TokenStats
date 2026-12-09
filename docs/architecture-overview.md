@@ -238,7 +238,9 @@ thinking tokens as reasoning output. Repeated message lines merge by message
 ID. Usage that appears only in `cost-state` session totals (compaction and
 background calls) is added as supplemental events (`docs/claude-usage.md`).
 Copilot selects per-request usage records, session-store rows, or the latest
-cumulative snapshot per session as described above. Only sessions from CLI
+cumulative snapshot per session as described above. Antigravity CLI reads only
+the `gen_metadata` protobuf usage of each conversation database in
+`~/.gemini/antigravity-cli/conversations` ([antigravity-usage.md](antigravity-usage.md)). Only sessions from CLI
 versions before 1.0.101 without store rows or a snapshot leave input/cache
 fields unknown; missing roots are normal. Fixtures cover the adapter formats; platform support and macOS
 validation still require their own runtime evidence. OpenCode remains a later

@@ -18,12 +18,15 @@ credentials, and raw logs are not stored.
 
 ## Current features
 
-- Codex, Claude Code, and GitHub Copilot usage import. Claude usage also
+- Codex, Claude Code, GitHub Copilot, and Antigravity CLI usage import. Claude usage also
   covers the Cowork and local chat sessions of the Claude Desktop app;
   ordinary claude.ai chats keep no local usage records and are not counted.
 - Codex usage counted once per model request, including compaction requests,
   forked threads, and archived sessions.
 - Complete GitHub Copilot CLI usage, including active sessions, with no setup; optional OTel support.
+- Antigravity CLI (`agy`, the successor of Gemini CLI) usage per model request,
+  read from its conversation databases in `~/.gemini/antigravity-cli`; tokens
+  only, with no cost estimate yet.
 - Dashboard with time periods, custom date ranges, and Line/Bar/Pie charts.
 - Usage breakdown by source and model, with session counts and per-model
   cache hit rates; click a model to pin it and see its tokens and estimated

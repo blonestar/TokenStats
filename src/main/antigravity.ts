@@ -1,0 +1,204 @@
+import Database from 'better-sqlite3'
+import { createHash } from 'node:crypto'
+import { lstatSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import type { SourceStatus, Warning } from '../shared/contracts'
+import type { IngestionStore, SourceDefinition, UsageEvent } from './ingestion/contracts'
+import type { ProviderModule } from './providers/contracts'
+
+const SOURCE_ID = 'antigravity-current-user'
+const PARSER_VERSION = 'antigravity-sqlite-v1'
+const SOURCE_DEFINITION: SourceDefinition = { sourceId: SOURCE_ID, providerId: 'antigravity', label: 'Antigravity CLI', kind: 'antigravity' }
+const MAX_WARNINGS = 20
+const CONVERSATION_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.db$/i
+
+/**
+ * Field numbers of the protobuf messages that Antigravity stores in `gen_metadata.data`,
+ * taken from the descriptors embedded in the Antigravity harness binary:
+ * CortexStepGeneratorMetadata.chat_model (1) -> ChatModelMetadata,
+ * ChatModelMetadata.usage (4) -> ModelUsageStats, .chat_start_metadata (9) -> ChatStartMetadata,
+ * .response_model (19), ChatStartMetadata.created_at (4) -> google.protobuf.Timestamp.
+ */
+const FIELD = {
+  chatModel: 1,
+  usage: 4,
+  chatStart: 9,
+  responseModel: 19,
+  createdAt: 4,
+  seconds: 1,
+  nanos: 2,
+  inputTokens: 2,
+  outputTokens: 3,
+  cacheWriteTokens: 4,
+  cacheReadTokens: 5,
+  thinkingOutputTokens: 9,
+  responseOutputTokens: 10,
+  responseId: 11
+} as const
+
+type Field = { number: number; varint?: bigint; bytes?: Uint8Array }
+
+function readVarint(buffer: Uint8Array, start: number): [bigint, number] {
+  let result = 0n
+  let shift = 0n
+  for (let index = start; index < buffer.length && shift < 70n; index += 1) {
+    const byte = buffer[index]
+    result |= BigInt(byte & 0x7f) << shift
+    if (byte < 0x80) return [result, index + 1]
+    shift += 7n
+  }
+  throw new Error('invalid varint')
+}
+
+/** Decodes one protobuf message level. Values of unknown fields are skipped without being interpreted. */
+function decode(buffer: Uint8Array): Field[] {
+  const fields: Field[] = []
+  let position = 0
+  while (position < buffer.length) {
+    const [key, next] = readVarint(buffer, position)
+    const number = Number(key >> 3n)
+    const wireType = Number(key & 7n)
+    if (number === 0) throw new Error('invalid field number')
+    position = next
+    if (wireType === 0) { const [value, after] = readVarint(buffer, position); fields.push({ number, varint: value }); position = after }
+    else if (wireType === 1) position += 8
+    else if (wireType === 5) position += 4
+    else if (wireType === 2) {
+      const [length, after] = readVarint(buffer, position)
+      const end = after + Number(length)
+      if (end > buffer.length) throw new Error('truncated field')
+      fields.push({ number, bytes: buffer.subarray(after, end) })
+      position = end
+    } else throw new Error('unsupported wire type')
+  }
+  if (position !== buffer.length) throw new Error('truncated message')
+  return fields
+}
+
+const last = (fields: Field[], number: number): Field | undefined => fields.findLast((field) => field.number === number)
+const message = (fields: Field[], number: number): Field[] | null => { const bytes = last(fields, number)?.bytes; return bytes ? decode(bytes) : null }
+const count = (fields: Field[], number: number): number => {
+  const value = last(fields, number)?.varint ?? 0n
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('invalid token number')
+  return Number(value)
+}
+const shortText = (fields: Field[], number: number, pattern: RegExp): string | null => {
+  const bytes = last(fields, number)?.bytes
+  if (!bytes || bytes.length > 200) return null
+  const value = Buffer.from(bytes).toString('utf8').trim()
+  return pattern.test(value) ? value : null
+}
+const hash = (...parts: string[]): string => createHash('sha256').update(parts.join('\0')).digest('hex')
+const warn = (warnings: Warning[], message: string): void => { if (warnings.length < MAX_WARNINGS) warnings.push({ message, count: 1 }) }
+
+/**
+ * Converts one `gen_metadata` row (one model request) into a usage event. Antigravity reports
+ * `input_tokens` without cache reads and writes, and `output_tokens` including thinking tokens.
+ * Only token counts, the model ID, the response ID, and the request time are read.
+ */
+export function extractAntigravityUsage(data: Uint8Array, conversationId: string, relativeFile: string, index: number): UsageEvent | null {
+  const chatModel = message(decode(data), FIELD.chatModel)
+  const usage = chatModel && message(chatModel, FIELD.usage)
+  if (!chatModel || !usage) return null
+  const createdAt = message(message(chatModel, FIELD.chatStart) ?? [], FIELD.createdAt)
+  const seconds = createdAt ? count(createdAt, FIELD.seconds) : 0
+  if (!createdAt || seconds === 0) return null
+  const occurredAt = new Date(seconds * 1000 + Math.floor(count(createdAt, FIELD.nanos) / 1e6)).toISOString()
+  const uncachedInput = count(usage, FIELD.inputTokens)
+  const cacheRead = count(usage, FIELD.cacheReadTokens)
+  const cacheWrite = count(usage, FIELD.cacheWriteTokens)
+  const thinking = count(usage, FIELD.thinkingOutputTokens)
+  const output = Math.max(count(usage, FIELD.outputTokens), thinking + count(usage, FIELD.responseOutputTokens))
+  const inputTokens = uncachedInput + cacheRead + cacheWrite
+  if (inputTokens + output === 0) return null
+  const model = shortText(chatModel, FIELD.responseModel, /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/) ?? 'Unknown'
+  const responseId = shortText(usage, FIELD.responseId, /^[A-Za-z0-9_-]{1,100}$/)
+  return {
+    eventId: hash('antigravity', conversationId, responseId ?? `index:${index}`),
+    sourceId: SOURCE_ID,
+    sessionId: conversationId,
+    occurredAt,
+    relativeFile,
+    byteOffset: index,
+    parserVersion: PARSER_VERSION,
+    model,
+    inputTokens,
+    outputTokens: output,
+    cachedInputTokens: cacheRead,
+    cacheWriteInputTokens: cacheWrite,
+    reasoningOutputTokens: thinking,
+    totalTokens: inputTokens + output
+  }
+}
+
+function conversationFiles(root: string): string[] {
+  try {
+    return readdirSync(root).filter((name) => CONVERSATION_FILE.test(name) && lstatSync(join(root, name)).isFile()).sort()
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
+  }
+}
+
+/** Size and modification time of the database and its write-ahead log; any change rereads the file. */
+function fileSignature(file: string): string {
+  const part = (path: string): string => { try { const stat = lstatSync(path); return `${stat.size}:${stat.mtimeMs}` } catch { return '-' } }
+  return `${PARSER_VERSION}|${part(file)}|${part(`${file}-wal`)}`
+}
+
+function readConversation(file: string, conversationId: string, relativeFile: string, warnings: Warning[]): UsageEvent[] {
+  const database = new Database(file, { readonly: true, fileMustExist: true, timeout: 2000 })
+  try {
+    // Only the generator metadata is read; the `steps` table holds the conversation content.
+    const rows = database.prepare('SELECT idx, data FROM gen_metadata WHERE data IS NOT NULL ORDER BY idx').all() as Array<{ idx: number; data: Uint8Array }>
+    const events = new Map<string, UsageEvent>()
+    for (const row of rows) {
+      try {
+        const event = extractAntigravityUsage(row.data, conversationId, relativeFile, row.idx)
+        if (event) events.set(event.eventId, event)
+      } catch {
+        warn(warnings, 'Skipped malformed Antigravity usage record.')
+      }
+    }
+    return [...events.values()]
+  } finally {
+    database.close()
+  }
+}
+
+export function scanAntigravity(db: IngestionStore, root: string): { files: number; events: number; warnings: Warning[]; status: SourceStatus } {
+  const warnings: Warning[] = []
+  const names = conversationFiles(root)
+  let events = 0
+  let unreadable = 0
+  for (const name of names) {
+    const conversationId = CONVERSATION_FILE.exec(name)![1].toLowerCase()
+    const file = join(root, name)
+    const signature = fileSignature(file)
+    if (db.getFileSignature(SOURCE_ID, name) === signature) continue
+    try {
+      const parsed = readConversation(file, conversationId, name, warnings)
+      events += db.reconcileSnapshot(SOURCE_ID, name, 0, parsed)
+      db.setFileSignature(SOURCE_ID, name, signature)
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code !== 'EACCES' && code !== 'EPERM' && code !== 'SQLITE_CANTOPEN' && code !== 'SQLITE_BUSY' && code !== 'SQLITE_NOTADB' && code !== 'SQLITE_CORRUPT' && code !== 'SQLITE_ERROR') throw error
+      unreadable += 1
+    }
+  }
+  if (unreadable > 0) warnings.push({ message: `Skipped ${unreadable} unreadable Antigravity conversation database${unreadable === 1 ? '' : 's'}.`, count: unreadable })
+  return { files: names.length, events, warnings, status: names.length === 0 ? 'not found' : 'healthy' }
+}
+
+export const antigravityProvider: ProviderModule = {
+  id: 'antigravity',
+  definition: SOURCE_DEFINITION,
+  discover: ({ home }) => [{
+    ...SOURCE_DEFINITION,
+    parserVersion: PARSER_VERSION,
+    root: join(home, '.gemini', 'antigravity-cli', 'conversations'),
+    scan: scanAntigravity,
+    countFiles: (root) => conversationFiles(root).length
+  }]
+}
+export { PARSER_VERSION, SOURCE_ID }
