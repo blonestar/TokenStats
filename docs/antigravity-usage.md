@@ -91,6 +91,28 @@ row without a model ID is stored with model `Unknown`.
   busy, or corruption error) is skipped. The scan reports one aggregated
   warning and retries the file on the next scan.
 
+## Problem reports
+
+The source adds these facts to the diagnostics of a problem report
+(`antigravityDetails`, through the generic `ProviderSource.details` hook):
+
+- the `agy` language server version, from the first 8 KB of the newest
+  `log/cli-*.log` file (only the version number is kept)
+- conversation databases found and read, and how many have a pending WAL
+- unreadable databases by error code
+- `gen_metadata` rows, requests with usage, and requests without a response ID
+- skipped rows by reason: no usage, no request time, zero tokens, or malformed
+- the `ModelUsageStats` field-number sets that occur, with counts; a new or
+  missing field number shows a format change
+- model IDs with request counts
+- input, cache-read, output, and reasoning token totals in the files, to
+  compare with the stored events
+- the newest request time
+
+No conversation IDs, response IDs, content, or file names are reported. The
+report also probes `~/.gemini/antigravity` as "Antigravity IDE (not read)" in
+the other known locations.
+
 ## Cost
 
 The pricing catalog has no Antigravity snapshot. Antigravity usage shows

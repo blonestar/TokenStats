@@ -48,6 +48,8 @@ export type ProviderSource = SourceDefinition & {
   relatedFiles?: Array<{ label: string; path: string }>
   // Per-folder counts for problem reports when one source reads several roots.
   locations?: (root: string) => ProviderLocation[]
+  // Provider-specific facts for problem reports; labels and values must hold no content, paths, or IDs.
+  details?: (root: string) => Array<{ label: string; value: string | number }>
 }
 
 /** Counts only; `sessionFolders` and `transcriptFolders` are null where the layout has no session folders. */

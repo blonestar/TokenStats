@@ -94,7 +94,13 @@
   cache reads and writes, thinking tokens are reasoning output, event IDs hash
   the conversation UUID and response ID, a changed database (size/mtime of the
   file and its WAL) is re-read and reconciled as a snapshot, and unreadable
-  databases are skipped with one aggregated warning. Antigravity has no
+  databases are skipped with one aggregated warning. Problem reports include
+  `antigravityDetails` through the generic `ProviderSource.details` hook
+  (rendered as `DiagnosticsSource.details`, labels and values sanitized in
+  `collect.ts`): agy version from the newest log's first 8 KB, database/row
+  counts, skip reasons, usage field-number sets, models, and file token
+  totals; `~/.gemini/antigravity` is probed as "Antigravity IDE (not read)".
+  Antigravity has no
   pricing snapshot, so its cost is unknown; the Antigravity IDE and the legacy
   Gemini CLI `~/.gemini/tmp` folder are not scanned. Copilot also reads allowlisted
   numeric columns of `assistant_usage_events` in `<copilot-home>/session-store.db`
