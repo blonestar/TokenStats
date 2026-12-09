@@ -248,7 +248,9 @@
   carry images.
   The Changelog section renders the root `CHANGELOG.md` (bundled with Vite
   `?raw` and parsed by `src/renderer/src/changelog.ts`) as a per-version
-  accordion (only the installed version is expanded by default) with `New`, `Improved`, `Fixed`, `Pricing`, and `Platform` badges.
+  accordion (only the installed version is expanded by default) with `New`, `Improved`, `Fixed`, `Pricing`, and `Platform` badges and
+  one link to the GitHub releases list; versions are not linked to release
+  pages because not every version is published.
   `tests/changelog.test.ts` requires the newest `CHANGELOG.md` section to
   match `package.json`, so every version bump must add a changelog section
   in the same change; the release workflow runs that test.
@@ -418,7 +420,7 @@ readiness.
 ## Verification and handoff
 
 - The current executable checks are `pnpm test`, `pnpm typecheck`, `pnpm build`,
-  `pnpm release:check-version --stable-only -- v0.1.21`,
+  `pnpm release:check-version --stable-only -- v0.1.22`,
   `pnpm package:linux`, and `pnpm package:linux:rpm`. Run `pnpm package:win`
   and `scripts/validate-windows-package.ps1` on a Windows runner; the current
   Fedora host cannot execute that validation. Windows CI run `34980761042`

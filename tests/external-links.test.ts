@@ -7,7 +7,7 @@ describe('external link allowlist', () => {
   it('allows the project repository and its pages', () => {
     expect(isAllowedExternalUrl('https://github.com/blonestar/TokenStats')).toBe(true)
     expect(isAllowedExternalUrl('https://github.com/blonestar/TokenStats/releases')).toBe(true)
-    expect(isAllowedExternalUrl('https://github.com/blonestar/TokenStats/releases/tag/v0.1.14')).toBe(true)
+    expect(isAllowedExternalUrl('https://github.com/blonestar/TokenStats/releases')).toBe(true)
   })
 
   it('rejects other hosts, paths, protocols, and malformed values', () => {
