@@ -5,7 +5,7 @@ import { createMigrationBackup, dataCounts, dataTables, type DatabaseDataCounts 
 import type { IngestionStore, LegacyUsage, ProviderMigration, SourceDefinition, UsageEvent } from './ingestion/contracts'
 import { costKey, summarizeCosts, unknownCost } from './pricing'
 import { providerMigrations as registeredProviderMigrations, sourceDefinitions as registeredSourceDefinitions } from './providers/registry'
-import { DEFAULT_SOURCE_SETTINGS, type CostEstimate, type Dashboard, type DashboardBucket, type DashboardPeriod, type DashboardRange, type SourceSettings, type SourceStatus, type TokenUsage, type DashboardUsage, type Warning } from '../shared/contracts'
+import { DEFAULT_SOURCE_SETTINGS, type CostEstimate, type Dashboard, type DashboardBucket, type DashboardPeriod, type DashboardRange, type DiagnosticsStoredUsage, type SourceSettings, type SourceStatus, type TokenUsage, type DashboardUsage, type Warning } from '../shared/contracts'
 
 export type { UsageEvent } from './ingestion/contracts'
 export { verifyDatabaseBackup, type DatabaseDataCounts } from './database-backup'
@@ -23,6 +23,7 @@ export type DiagnosticsSnapshot = {
   providerMigrations: string[]
   sources: Record<string, { status: SourceStatus; parserVersion: string; lastSuccessfulScan: string | null }>
   events: Record<string, { events: number; includedEvents: number; firstEventAt: string | null; lastEventAt: string | null }>
+  stored: Record<string, DiagnosticsStoredUsage>
   recentRunWarnings: Record<string, number>
   recentRuns: Array<{ sourceId: string; startedAt: string; finishedAt: string | null; status: string; filesScanned: number; eventsImported: number; warningCount: number; warnings: string[] }>
 }
@@ -304,7 +305,21 @@ INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, datetime(
     const recentRuns = rows<{ sourceId: string; startedAt: string; finishedAt: string | null; status: string; filesScanned: number; eventsImported: number; warningCount: number; warningsJson: string }>('SELECT source_id sourceId,started_at startedAt,finished_at finishedAt,status,files_scanned filesScanned,events_imported eventsImported,warning_count warningCount,warnings_json warningsJson FROM scan_runs ORDER BY id DESC LIMIT ?', recentRunLimit)
       .map(({ warningsJson, ...run }) => ({ ...run, warnings: [...new Set(warningMessages(warningsJson))] }))
     const providerMigrations = rows<{ id: string }>("SELECT migration_id || '@' || version id FROM provider_migrations ORDER BY migration_id,version").map(({ id }) => id)
-    return { schemaVersion: this.schemaVersion(), providerMigrations, sources, events, recentRunWarnings, recentRuns }
+    return { schemaVersion: this.schemaVersion(), providerMigrations, sources, events, stored: this.storedUsage(), recentRunWarnings, recentRuns }
+  }
+  private storedUsage(modelLimit = 12): Record<string, DiagnosticsStoredUsage> {
+    const rows = <T>(sql: string, ...params: unknown[]): T[] => this.db.prepare(sql).all(...params) as T[]
+    const stored: Record<string, DiagnosticsStoredUsage> = {}
+    const entry = (sourceId: string): DiagnosticsStoredUsage => stored[sourceId] ??= { tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 0 }, supplementalEvents: 0, eventsByParser: {}, eventsByModel: {}, trackedFiles: 0 }
+    for (const row of rows<{ sourceId: string; parserVersion: string; events: number; input: number; cacheRead: number; cacheWrite: number; output: number; reasoning: number; total: number; supplemental: number }>('SELECT source_id sourceId,parser_version parserVersion,count(*) events,coalesce(sum(input_tokens),0) input,coalesce(sum(cached_input_tokens),0) cacheRead,coalesce(sum(cache_write_input_tokens),0) cacheWrite,coalesce(sum(output_tokens),0) output,coalesce(sum(reasoning_output_tokens),0) reasoning,coalesce(sum(total_tokens),0) total,sum(supplemental) supplemental FROM usage_events GROUP BY source_id,parser_version')) {
+      const target = entry(row.sourceId)
+      for (const key of ['input', 'cacheRead', 'cacheWrite', 'output', 'reasoning', 'total'] as const) target.tokens[key] += row[key]
+      target.supplementalEvents += row.supplemental
+      target.eventsByParser[row.parserVersion] = row.events
+    }
+    for (const row of rows<{ sourceId: string; model: string | null; events: number }>('SELECT source_id sourceId,model,events FROM (SELECT source_id,model,count(*) events,row_number() OVER (PARTITION BY source_id ORDER BY count(*) DESC,model) position FROM usage_events GROUP BY source_id,model) WHERE position<=?', modelLimit)) entry(row.sourceId).eventsByModel[row.model ?? 'unknown'] = row.events
+    for (const row of rows<{ sourceId: string; files: number }>('SELECT source_id sourceId,count(*) files FROM source_cursors GROUP BY source_id')) entry(row.sourceId).trackedFiles = row.files
+    return stored
   }
   schemaVersion(): number { return Number(this.db.prepare('SELECT max(version) FROM schema_migrations').pluck().get() ?? 0) }
   async backup(destination: string): Promise<void> { await this.db.backup(destination) }

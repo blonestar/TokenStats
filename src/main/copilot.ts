@@ -5,7 +5,8 @@ import { join, relative } from 'node:path'
 import type { SourceStatus, Warning } from '../shared/contracts'
 import type { IngestionStore, SourceDefinition, UsageEvent } from './ingestion/contracts'
 import type { ProviderModule } from './providers/contracts'
-import { scanCopilotOtelFile } from './copilot-otel'
+import { extractCopilotOtelSpan, scanCopilotOtelFile } from './copilot-otel'
+import { emptySums, errorCode, formatSums, listCounts, safeName, tally, usageFieldSet, type Detail, type TokenSums } from './diagnostics/details'
 import { sourceRoot } from './providers/discovery'
 
 const SOURCE_ID = 'copilot-current-user'
@@ -240,6 +241,116 @@ export function scanCopilot(db: IngestionStore, sessionStateRoot: string, otelFi
   return { files: found.length + (otel?.files ?? 0), events, warnings, status }
 }
 
+const KNOWN_USAGE_FIELDS = new Set(['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'reasoningTokens', 'toolTokenCount', 'maxOutputTokens', 'maxPromptTokens'])
+const REQUIRED_USAGE_FIELDS = ['inputTokens', 'outputTokens']
+const STORE_COLUMNS = ['id', 'session_id', 'model', 'input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_write_tokens', 'reasoning_tokens', 'created_at']
+
+const addSums = (sums: TokenSums, events: readonly UsageEvent[]): void => {
+  for (const item of events) {
+    sums.input += item.inputTokens ?? 0
+    sums.cacheRead += item.cachedInputTokens ?? 0
+    sums.cacheWrite += item.cacheWriteInputTokens ?? 0
+    sums.output += item.outputTokens ?? 0
+    sums.reasoning += item.reasoningOutputTokens ?? 0
+  }
+}
+
+/** Store columns and row counts; only the schema and allowlisted numeric columns are read. */
+function storeDetails(storeFile: string): string {
+  try { if (!lstatSync(storeFile).isFile()) return 'not a file' } catch (error) { return errorCode(error) === 'ENOENT' ? 'missing' : errorCode(error) }
+  let database: Database.Database | undefined
+  try {
+    database = new Database(storeFile, { readonly: true, fileMustExist: true, timeout: 2000 })
+    const columns = new Set((database.prepare('PRAGMA table_info(assistant_usage_events)').all() as Array<{ name: string }>).map(({ name }) => name))
+    if (columns.size === 0) return 'no assistant_usage_events table'
+    const missing = STORE_COLUMNS.filter((column) => !columns.has(column))
+    if (missing.length > 0) return `missing columns ${missing.join(', ')}`
+    const { rows, sessions } = database.prepare('SELECT count(*) rows,count(DISTINCT session_id) sessions FROM assistant_usage_events').get() as { rows: number; sessions: number }
+    return `${rows} rows in ${sessions} sessions`
+  } catch (error) {
+    return `unreadable (${errorCode(error)})`
+  } finally {
+    database?.close()
+  }
+}
+
+function otelDetails(otelFile: string): string {
+  let content: Buffer
+  try { if (!lstatSync(otelFile).isFile()) return 'not a regular file (not read)'; content = readFileSync(otelFile) } catch (error) { return errorCode(error) === 'ENOENT' ? 'missing' : `unreadable (${errorCode(error)})` }
+  let lines = 0
+  let chatSpans = 0
+  let imported = 0
+  let malformed = 0
+  for (const line of content.toString('utf8').split('\n')) {
+    if (!line.trim()) continue
+    lines += 1
+    if (!line.includes('"chat"')) continue
+    chatSpans += 1
+    try { if (extractCopilotOtelSpan(line)) imported += 1 } catch { malformed += 1 }
+  }
+  return `${lines} lines · ${chatSpans} chat lines · ${imported} complete spans · ${malformed} invalid`
+}
+
+/**
+ * Facts for problem reports: Copilot CLI versions, which usage records each session holds, the view chosen per
+ * session, unknown usage token fields, the session store and OTel file, and token totals of the chosen views.
+ */
+export function copilotDetails(sessionStateRoot: string, storeFile: string, otelFile: string): Detail[] {
+  const warnings: Warning[] = []
+  const found = files(sessionStateRoot)
+  const store = readCopilotStore(storeFile, warnings)
+  const versions = new Map<string, number>()
+  const records = new Map<string, number>()
+  const views = new Map<string, number>()
+  const fieldSets = new Map<string, number>()
+  const models = new Map<string, number>()
+  const unreadable = new Map<string, number>()
+  const sums = emptySums()
+  let bytes = 0
+  let invalidFolders = 0
+  for (const file of found) {
+    const relativeFile = relative(sessionStateRoot, file).replaceAll('\\', '/')
+    const sessionId = sessionName(relativeFile.split('/')[0])
+    if (!sessionId) { invalidFolders += 1; continue }
+    let content: Buffer
+    try { content = readFileSync(file) } catch (error) { tally(unreadable, errorCode(error)); continue }
+    bytes += content.length
+    let version: string | null = null
+    for (const line of content.toString('utf8').split('\n')) {
+      if (!line.includes('"session.') && !line.includes('"assistant.message"')) continue
+      let record: Json
+      try { record = JSON.parse(line) as Json } catch { tally(records, 'malformed'); continue }
+      const data = object(record.data)
+      if (record.type === 'session.start') version = text(data?.copilotVersion, 40) ?? version
+      else if (record.type === 'session.usage_record') {
+        tally(records, 'session.usage_record')
+        const usage = object(data?.usage)
+        if (usage) tally(fieldSets, usageFieldSet(usage, KNOWN_USAGE_FIELDS, REQUIRED_USAGE_FIELDS))
+      } else if (record.type === 'session.shutdown' || (record.type === 'session.usage_checkpoint' && (object(data?.modelMetrics) ?? object(object(data?.accountingSnapshot)?.modelMetrics)))) tally(records, String(record.type))
+      else if (record.type === 'assistant.message' && data?.outputTokens !== undefined) tally(records, 'assistant.message outputTokens')
+    }
+    tally(versions, version ? safeName(version) : 'unknown')
+    const parsed = parseEventsFile(content, relativeFile, sessionId, [])
+    const fromStore = storeEvents(store.get(sessionId) ?? [], sessionId, relativeFile)
+    const selected = selectCopilotSessionEvents([parsed.records, fromStore, parsed.snapshot])
+    const view = selected.length === 0 ? 'no usage' : selected === parsed.records ? 'per-request records' : selected === fromStore ? 'session store' : selected.some((item) => item.inputTokens === null) ? 'output-only fallback' : 'session snapshot'
+    tally(views, view)
+    for (const item of selected) tally(models, safeName(item.model))
+    addSums(sums, selected)
+  }
+  return [
+    { label: 'events.jsonl files', value: `${found.length} · ${Math.round(bytes / 1024 / 1024)} MB · ${invalidFolders} with an unusable folder name · unreadable ${listCounts(unreadable)}` },
+    { label: 'Copilot CLI versions (session.start)', value: listCounts(versions) },
+    { label: 'usage records', value: listCounts(records) },
+    { label: 'chosen view per session', value: listCounts(views) },
+    { label: 'usage_record fields', value: listCounts(fieldSets) },
+    { label: 'models (chosen views)', value: listCounts(models) },
+    { label: 'tokens in chosen views', value: formatSums(sums) },
+    { label: 'session store', value: storeDetails(storeFile) },
+    { label: 'OTel file', value: otelDetails(otelFile) }
+  ]
+}
+
 export const copilotProvider: ProviderModule = {
   id: 'copilot',
   definition: SOURCE_DEFINITION,
@@ -247,7 +358,7 @@ export const copilotProvider: ProviderModule = {
     const copilotHome = sourceRoot(env.COPILOT_HOME, join(home, '.copilot'))
     const otelFile = sourceRoot(env.COPILOT_OTEL_FILE_EXPORTER_PATH, join(copilotHome, 'otel', 'tokenstats.jsonl'))
     const storeFile = join(copilotHome, 'session-store.db')
-    return [{ ...SOURCE_DEFINITION, parserVersion: PARSER_VERSION, root: join(copilotHome, 'session-state'), scan: (store, root) => scanCopilot(store, root, otelFile, storeFile), countFiles: (root) => files(root).length, relatedFiles: [{ label: 'OTel file', path: otelFile }, { label: 'Session store', path: storeFile }] }]
+    return [{ ...SOURCE_DEFINITION, parserVersion: PARSER_VERSION, root: join(copilotHome, 'session-state'), scan: (store, root) => scanCopilot(store, root, otelFile, storeFile), countFiles: (root) => files(root).length, relatedFiles: [{ label: 'OTel file', path: otelFile }, { label: 'Session store', path: storeFile }], details: (root) => copilotDetails(root, storeFile, otelFile) }]
   }
 }
 export { PARSER_VERSION, SOURCE_ID }

@@ -107,6 +107,39 @@ works in two steps:
 Both steps are idempotent. Rows that existed only in the old database for a
 thread whose file still exists are removed; the backup keeps them.
 
+## Problem reports
+
+The source adds these facts to a problem report (`codexDetails` in
+`src/main/codex-diagnostics.ts`, through the `ProviderSource.details` hook):
+
+- rollout threads, how many files are in `sessions` and `archived_sessions`
+  and in both, and their size
+- skipped symlinks and other files, and unreadable rollouts by error code
+- rollouts without a `session_meta` line in the first 64 KB, and file names
+  without a thread ID
+- `cli_version` and `originator` values from `session_meta`, with counts
+- fork lineage: threads without a parent, forks and subagent forks, and forks
+  whose parent file is missing
+- the usage format near the end of each file: `token_usage_record` and
+  `token_count`, `token_count` only, or no usage
+- unknown token fields (`+name`) or missing required fields (`-name`) in the
+  last `last_token_usage`, and malformed usage lines
+- the latest model of each thread
+- the final cumulative totals of threads without a parent and of forks; a
+  fork's total includes the usage inherited from its parent, so only the first
+  is directly comparable with the stored events
+- the newest usage time
+
+Only the first 64 KB and the end of each rollout are read. The end window
+starts at 64 KB and grows to 256 KB and 1 MB only while it holds no
+`token_count`. On the reference host (1,778 rollouts, 3.4 GB) these facts take
+about 0.6 s. No thread IDs, response IDs, content, or file names are reported.
+
+Every source section of the report also lists the stored side: token sums,
+supplemental events, events per parser version, the most frequent models, and
+the number of files with an import cursor. Rows of an earlier parser version
+next to current ones show a migration or rebuild that has not finished.
+
 ## Reconciliation on the reference host
 
 A copy of the live database was migrated and scanned (1,771 threads). The

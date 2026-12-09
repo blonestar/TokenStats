@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readdirSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
-import type { DiagnosticsDetail, DiagnosticsPathProbe, DiagnosticsReport, ErrorLogEntry, DiagnosticsSource, DiagnosticsSourceLocation, RefreshSettings, SourceSettings, UpdateSettings, UpdateStatus } from '../../shared/contracts'
+import type { DiagnosticsDetail, DiagnosticsPathProbe, DiagnosticsReport, ErrorLogEntry, DiagnosticsSource, DiagnosticsSourceLocation, DiagnosticsStoredUsage, RefreshSettings, SourceSettings, UpdateSettings, UpdateStatus } from '../../shared/contracts'
 import type { DiagnosticsSnapshot } from '../database'
 import type { ProviderSource } from '../ingestion/contracts'
 import { anonymizePath, redactUserText, type PathContext } from './anonymize'
@@ -19,6 +19,9 @@ const MAX_REPORTED_ERRORS = 10
 const SAFE_DETAIL_LABEL = /^[A-Za-z0-9][A-Za-z0-9 ,()./_-]{0,59}$/
 const MAX_DETAILS = 30
 const SAFE_DIRECTORY_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,63}$/
+// Parser versions and model names come from parsers that limit them already; this keeps free text out of the report.
+const SAFE_STORED_NAME = /^[A-Za-z0-9<][A-Za-z0-9 _.:/[\]<>-]{0,99}$/
+const EMPTY_STORED: DiagnosticsStoredUsage = { tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 0 }, supplementalEvents: 0, eventsByParser: {}, eventsByModel: {}, trackedFiles: 0 }
 
 export type DiagnosticsInput = {
   now: Date
@@ -121,6 +124,16 @@ function describeDetails(source: ProviderSource, context: PathContext): Diagnost
   }
 }
 
+function describeStored(stored: DiagnosticsStoredUsage | undefined): DiagnosticsStoredUsage {
+  const safe = (counts: Record<string, number>): Record<string, number> => {
+    const result: Record<string, number> = {}
+    for (const [name, value] of Object.entries(counts)) { const key = SAFE_STORED_NAME.test(name) ? name : 'other'; result[key] = (result[key] ?? 0) + value }
+    return result
+  }
+  const value = stored ?? EMPTY_STORED
+  return { ...value, tokens: { ...value.tokens }, eventsByParser: safe(value.eventsByParser), eventsByModel: safe(value.eventsByModel) }
+}
+
 function describeSource(source: ProviderSource, input: DiagnosticsInput, context: PathContext): DiagnosticsSource {
   const stored = input.snapshot.sources[source.sourceId]
   const events = input.snapshot.events[source.sourceId]
@@ -149,6 +162,7 @@ function describeSource(source: ProviderSource, input: DiagnosticsInput, context
     includedEvents: events?.includedEvents ?? 0,
     firstEventAt: events?.firstEventAt ?? null,
     lastEventAt: events?.lastEventAt ?? null,
+    stored: describeStored(input.snapshot.stored[source.sourceId]),
     recentRunWarnings: input.snapshot.recentRunWarnings[source.sourceId] ?? 0,
     envOverrides: Object.fromEntries((ENV_OVERRIDES[source.providerId] ?? []).map((name) => [name, Boolean(input.env[name])]))
   }

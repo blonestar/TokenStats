@@ -6,6 +6,7 @@ import type { Warning } from '../shared/contracts'
 import type { IngestionStore, LegacyUsage, ProviderMigration, ProviderScanResult, SourceDefinition, UsageEvent } from './ingestion/contracts'
 import type { ProviderModule } from './providers/contracts'
 import { sourceRoot, type PathApi } from './providers/discovery'
+import { codexDetails } from './codex-diagnostics'
 
 const SOURCE_ID = 'codex-current-user'
 const PARSER_VERSION = 'codex-jsonl-v4'
@@ -26,7 +27,7 @@ type ParserState = { total: string | null; pending: string[]; model: string }
 // The lineage root is stored so a thread's token_count ids stay stable after an ancestor's file disappears.
 type StoredState = ParserState & { version: typeof STATE_VERSION; cursor: number; tail: string; rootId: string }
 export type CodexThread = { threadId: string; parentId: string | null; historyStartOrdinal: number | null }
-type RolloutFile = { threadKey: string; file: string; size: number }
+export type RolloutFile = { threadKey: string; file: string; size: number }
 type ParseContext = { thread: CodexThread; threadKey: string; rootId: string; legacy?: Map<string, string[]> }
 
 const safeNumber = (value: unknown): number | null => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
@@ -231,7 +232,10 @@ function resumePoint(db: IngestionStore, rollout: RolloutFile): { start: number;
   return { start: cursor, state: { total: stored.total, pending: stored.pending, model: stored.model } }
 }
 
-function rolloutFiles(codexHome: string): RolloutFile[] {
+/** What a rollout walk passed over, for problem reports. */
+export type RolloutWalk = { symlinks: number; otherFiles: number; inBoth: number; perDirectory: Record<typeof ROLLOUT_DIRECTORIES[number], number> }
+
+export function rolloutFiles(codexHome: string, walk?: RolloutWalk): RolloutFile[] {
   const byThread = new Map<string, RolloutFile>()
   for (const directory of ROLLOUT_DIRECTORIES) {
     const root = nodePath.join(codexHome, directory)
@@ -242,11 +246,12 @@ function rolloutFiles(codexHome: string): RolloutFile[] {
         const file = nodePath.join(folder, name)
         let stat
         try { stat = lstatSync(file) } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue; throw error }
-        if (stat.isSymbolicLink()) continue
+        if (stat.isSymbolicLink()) { if (walk) walk.symlinks += 1; continue }
         if (stat.isDirectory()) { visit(file); continue }
-        if (!stat.isFile() || !/^rollout-.*\.jsonl$/.test(name)) continue
+        if (!stat.isFile() || !/^rollout-.*\.jsonl$/.test(name)) { if (walk) walk.otherFiles += 1; continue }
         const threadKey = threadKeyForFile(nodePath.relative(root, file))
         const existing = byThread.get(threadKey)
+        if (walk) { walk.perDirectory[directory] += 1; if (existing) walk.inBoth += 1 }
         // A thread present in both directories is one thread; the longer copy holds at least as much usage.
         if (!existing || stat.size > existing.size) byThread.set(threadKey, { threadKey, file, size: stat.size })
       }
@@ -314,6 +319,11 @@ export const codexThreadKeyMigration: ProviderMigration = {
   migrate: migrateCodexThreadKeys
 }
 
+function codexRolloutDetails(root: string): ReturnType<typeof codexDetails> {
+  const walk: RolloutWalk = { symlinks: 0, otherFiles: 0, inBoth: 0, perDirectory: { sessions: 0, archived_sessions: 0 } }
+  return codexDetails(rolloutFiles(root, walk), walk)
+}
+
 export function codexHome(home: string, env: NodeJS.ProcessEnv, path: PathApi = nodePath): string {
   return sourceRoot(env.CODEX_HOME, path.join(home, '.codex'), path)
 }
@@ -321,7 +331,7 @@ export function codexHome(home: string, env: NodeJS.ProcessEnv, path: PathApi = 
 export const codexProvider: ProviderModule = {
   id: 'codex',
   definition: SOURCE_DEFINITION,
-  discover: ({ home, env }) => [{ ...SOURCE_DEFINITION, parserVersion: PARSER_VERSION, root: codexHome(home, env), scan: scanCodex, countFiles: (root) => rolloutFiles(root).length }],
+  discover: ({ home, env }) => [{ ...SOURCE_DEFINITION, parserVersion: PARSER_VERSION, root: codexHome(home, env), scan: scanCodex, countFiles: (root) => rolloutFiles(root).length, details: codexRolloutDetails }],
   migrations: [codexThreadKeyMigration]
 }
 

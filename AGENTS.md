@@ -227,7 +227,21 @@
   multi-root sources (Claude: the CLI projects root and each Desktop
   `local-agent-mode-sessions` root with session folders, folders holding
   `.claude/projects`, transcripts, and unreadable entries), event counts and date
-  range, recent warnings, override variables as booleans only, known
+  range, stored token sums, supplemental events, events per parser version and
+  per model (top 12), files with an import cursor
+  (`TokenDatabase.diagnosticsSnapshot().stored`), provider facts through
+  `ProviderSource.details` (Codex `codexDetails` in
+  `src/main/codex-diagnostics.ts`, reading only the first 64 KB and a 64 KB to
+  1 MB end window of each rollout: rollout/skip counts, `cli_version` and
+  `originator`, fork lineage, usage format, unknown token fields, latest
+  models, final cumulative totals; Claude `claudeDetails`: versions, entry
+  points, usage lines imported or skipped by reason, unknown token fields,
+  models, transcript and `cost-state` totals; Copilot `copilotDetails`: CLI
+  versions, usage record types, the chosen view per session, unknown token
+  fields, models, chosen-view totals, session-store schema/rows, OTel line
+  counts; shared helpers in `src/main/diagnostics/details.ts`; about 1.9 s for
+  the whole report on the reference host with 3.7 GB of history), recent
+  warnings, override variables as booleans only, known
   alternative locations (default Codex/Claude/Copilot folders while an override
   is active, XDG Claude, Linux `~/.config/Claude` and
   Windows `%APPDATA%`/`%LOCALAPPDATA%` Claude Desktop folders, macOS
@@ -482,7 +496,9 @@ readiness.
   totals, which include 7.94B of inherited fork base.
 - The problem report is covered by `tests/anonymize.test.ts` (Linux, macOS,
   and Windows path shapes), `tests/diagnostics.test.ts` (fake-home fixtures
-  asserting that user names, content, and project names do not leak),
+  asserting that user names, content, and project names do not leak, plus the
+  stored-usage section), `tests/provider-details.test.ts` (Codex, Claude, and
+  Copilot details with no-leak assertions),
   `tests/problem-report.test.ts` (formatting, encoding, URL length fallback),
   `tests/error-log.test.ts` (sanitized summaries, merging, size bound),
   `tests/external-links.test.ts`, and `tests/diagnostics-ipc.test.ts`.

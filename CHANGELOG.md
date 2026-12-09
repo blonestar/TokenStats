@@ -10,6 +10,9 @@ match `package.json`; the test suite and release workflow enforce this.
 - Antigravity CLI (`agy`), the successor of Gemini CLI, is a new experimental harness, labeled "Antigravity CLI (experimental)". Its format was checked against one real conversation and one model so far. TokenStats reads the token usage of each model request from the conversation databases in `~/.gemini/antigravity-cli/conversations`: input with cache reads, output, and thinking tokens, per model. It never reads the conversation itself. Antigravity has no price list in TokenStats yet, so its cost shows as unknown. The Antigravity desktop editor is not read yet.
 - A problem report now includes Antigravity facts: the `agy` version, how many conversations and requests were read or skipped and why, which usage fields appear, models, and token totals in the files. It contains no conversation content or IDs.
 
+### Improved
+- A problem report now helps find out why Codex, Claude Code, or GitHub Copilot usage looks wrong or is missing. For each harness it lists the tool versions in your files, how many files and usage records were read or skipped and why, new or missing token fields, models, and the token totals found in the files. Next to these it shows what TokenStats has stored: token totals, events per parser version and per model, and how many files have been imported. It contains no content, file names, or session IDs.
+
 ### Fixed
 - Starting a second copy of the AppImage, such as a fresh download, no longer points your desktop launcher at that copy. The launcher changes only when the updater renames the AppImage or when the AppImage it starts no longer exists.
 - The changelog in Settings no longer links each version to a GitHub release page, which did not exist for versions that were never published. One link at the end of the changelog now opens the list of published releases.

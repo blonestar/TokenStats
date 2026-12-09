@@ -144,3 +144,34 @@ database and compared it with totals computed independently from the raw files
 - 102 session/model pairs exist only in the database: their transcripts were
   deleted, and their rows are kept.
 - A second scan imported zero events.
+
+## Problem reports
+
+The source adds these facts to a problem report (`claudeDetails` in
+`src/main/claude.ts`, through the `ProviderSource.details` hook):
+
+- transcripts read and their size, unreadable files by error code, and
+  unreadable folders
+- the latest Claude Code `version` and `entrypoint` of each transcript, with
+  counts
+- assistant lines with a usage object, unique messages after the merge, and
+  malformed usage lines
+- skipped usage lines by reason: no session ID, no timestamp, no model, no
+  message ID, no token fields, or invalid token numbers
+- unknown token fields (`+name`) or missing required fields (`-name`) in
+  `message.usage`
+- models of the unique messages
+- token totals of the merged transcript messages, and of the latest
+  `cost-state` session totals; the difference is about what the supplemental
+  events add
+- the number of `cost-state` records, sessions with totals, and invalid ones
+
+Every transcript is read, but only lines that mention `"usage"` or
+`"cost-state"` are parsed. On the reference host (114 transcripts, 314 MB)
+these facts take about 0.55 s. No session IDs, message IDs, content, or file
+names are reported.
+
+Every source section of the report also lists the stored side: token sums,
+supplemental events, events per parser version, the most frequent models, and
+the number of files with an import cursor. Rows of an earlier parser version
+next to current ones show a migration or rebuild that has not finished.

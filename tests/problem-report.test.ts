@@ -3,7 +3,7 @@ import { isAllowedExternalUrl } from '../src/main/external-links'
 import type { DiagnosticsReport, DiagnosticsSource } from '../src/shared/contracts'
 import { buildIssueLink, formatProblemReport, MAX_ISSUE_URL_LENGTH, problemTitle, SCREENSHOT_PLACEHOLDER } from '../src/shared/problem-report'
 
-const source = (sourceId: string, label: string): DiagnosticsSource => ({ sourceId, label, status: 'not found', storedParserVersion: null, currentParserVersion: `${sourceId}-v1`, lastSuccessfulScan: null, root: `~/.${sourceId}`, rootExists: false, matchingFiles: 0, fileListingError: null, relatedFiles: [], locations: [], details: [], events: 0, includedEvents: 0, firstEventAt: null, lastEventAt: null, recentRunWarnings: 0, envOverrides: {} })
+const source = (sourceId: string, label: string): DiagnosticsSource => ({ sourceId, label, status: 'not found', storedParserVersion: null, currentParserVersion: `${sourceId}-v1`, lastSuccessfulScan: null, root: `~/.${sourceId}`, rootExists: false, matchingFiles: 0, fileListingError: null, relatedFiles: [], locations: [], details: [], events: 0, includedEvents: 0, firstEventAt: null, lastEventAt: null, stored: { tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 0 }, supplementalEvents: 0, eventsByParser: {}, eventsByModel: {}, trackedFiles: 0 }, recentRunWarnings: 0, envOverrides: {} })
 
 function report(runs = 0): DiagnosticsReport {
   return {

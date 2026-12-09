@@ -1,4 +1,4 @@
-import { PROJECT_URL, type DiagnosticsPathProbe, type DiagnosticsReport, type DiagnosticsSource, type DiagnosticsSourceLocation, type ErrorLogEntry } from './contracts'
+import { PROJECT_URL, type DiagnosticsPathProbe, type DiagnosticsReport, type DiagnosticsSource, type DiagnosticsSourceLocation, type DiagnosticsStoredUsage, type ErrorLogEntry } from './contracts'
 
 /** `screenshot` adds a placeholder where the user pastes the consented screenshot; GitHub links cannot carry images. */
 export type ProblemDescription = { summary: string; details: string; screenshot?: boolean }
@@ -50,6 +50,17 @@ function environmentLines(report: DiagnosticsReport): string[] {
   ]
 }
 
+const counts = (values: Record<string, number>): string => Object.entries(values).map(([name, value]) => `${name} ×${value}`).join(', ') || 'none'
+
+function storedLines(stored: DiagnosticsStoredUsage): string[] {
+  const { tokens } = stored
+  return [
+    `  stored tokens: input ${tokens.input} (cache read ${tokens.cacheRead}, cache write ${tokens.cacheWrite}) · output ${tokens.output} (reasoning ${tokens.reasoning}) · total ${tokens.total} · ${stored.supplementalEvents} supplemental events`,
+    `  stored events by parser: ${counts(stored.eventsByParser)} · tracked files ${stored.trackedFiles}`,
+    `  stored events by model: ${counts(stored.eventsByModel)}`
+  ]
+}
+
 export function formatDiagnostics(report: DiagnosticsReport): string {
   const { settings } = report
   const lines = [
@@ -69,6 +80,7 @@ export function formatDiagnostics(report: DiagnosticsReport): string {
       ...source.locations.map(locationLine),
       ...source.details.map((detail) => `  ${detail.label}: ${detail.value}`),
       `  events: ${source.events} (${source.includedEvents} included) · ${day(source.firstEventAt)} → ${day(source.lastEventAt)}`,
+      ...storedLines(source.stored),
       `  last successful scan: ${source.lastSuccessfulScan ?? 'never'} · warnings in recent runs: ${source.recentRunWarnings}`,
       `  env overrides: ${Object.entries(source.envOverrides).map(([name, set]) => `${name}=${set ? 'set' : 'unset'}`).join(', ') || 'none'}`
     )

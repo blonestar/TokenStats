@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { SourceStatus, Warning } from '../shared/contracts'
 import type { IngestionStore, SourceDefinition, UsageEvent } from './ingestion/contracts'
 import type { ProviderModule } from './providers/contracts'
+import { listCounts, tally } from './diagnostics/details'
 
 const SOURCE_ID = 'antigravity-current-user'
 const PARSER_VERSION = 'antigravity-sqlite-v1'
@@ -202,9 +203,6 @@ export function scanAntigravity(db: IngestionStore, root: string): { files: numb
   if (unreadable > 0) warnings.push({ message: `Skipped ${unreadable} unreadable Antigravity conversation database${unreadable === 1 ? '' : 's'}.`, count: unreadable })
   return { files: names.length, events, warnings, status: names.length === 0 ? 'not found' : 'healthy' }
 }
-
-const tally = (counts: Map<string, number>, key: string, amount = 1): void => { counts.set(key, (counts.get(key) ?? 0) + amount) }
-const listCounts = (counts: Map<string, number>): string => counts.size === 0 ? 'none' : [...counts].sort(([left], [right]) => left.localeCompare(right)).map(([key, value]) => `${key} ×${value}`).join(', ')
 
 /** The language server version from the newest `agy` log, read from its first lines only. */
 function agyVersion(root: string): string {
