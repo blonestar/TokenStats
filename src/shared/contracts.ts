@@ -117,5 +117,7 @@ export interface TokenStatsApi {
   discardScreenshot(): Promise<void>
   onScanState(listener: (state: ScanState) => void): () => void
   onScanComplete(listener: (result: ScanResult) => void): () => void
+  // Fires while a scan runs whenever it has committed new usage.
+  onDataChanged(listener: () => void): () => void
   onUpdateState(listener: (state: UpdateState) => void): () => void
 }

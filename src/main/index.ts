@@ -19,6 +19,7 @@ import { createUpdateController, initialUpdateState, isLinuxAppImageUpdateSuppor
 export { sourceRoot } from './providers/discovery'
 export { currentSources, scanAllSources } from './scan'
 const MAX_REPORT_BYTES = 1024 * 1024
+const SCAN_PROGRESS_INTERVAL_MS = 1500
 const SCREENSHOT_PREVIEW_WIDTH = 640
 const SCREENSHOT_MAX_HEIGHT = 8000
 let screenshot: Electron.NativeImage | undefined
@@ -97,6 +98,18 @@ function publishUpdateState(state: UpdateState): void {
 function publishScanState(nextState: ScanState): void {
   scanState = { ...nextState }
   mainWindow?.webContents.send('tokenstats:scanState', scanState)
+}
+
+// The worker commits each scanned file, so the dashboard can show imported usage before the whole scan finishes.
+function watchScanProgress(): () => void {
+  let version = database?.dataVersion()
+  const timer = setInterval(() => {
+    const next = database?.dataVersion()
+    if (next === version) return
+    version = next
+    mainWindow?.webContents.send('tokenstats:dataChanged')
+  }, SCAN_PROGRESS_INTERVAL_MS)
+  return () => clearInterval(timer)
 }
 
 function publishScanComplete(result: ScanResult): void {
@@ -261,6 +274,7 @@ async function runAllScan(reason: ScanReason = 'manual'): Promise<ScanResult> {
   scanRunning = true
   publishScanState({ status: 'scanning', reason })
   updateController?.syncInstallability()
+  const stopProgress = watchScanProgress()
   try {
     const result = await scanInWorker(databaseFile)
     publishScanComplete(result)
@@ -269,6 +283,7 @@ async function runAllScan(reason: ScanReason = 'manual'): Promise<ScanResult> {
     errorLog?.record('scan-worker', summarizeError(error))
     throw error
   } finally {
+    stopProgress()
     scanRunning = false
     publishScanState(IDLE_SCAN_STATE)
     updateController?.syncInstallability()

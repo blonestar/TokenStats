@@ -141,8 +141,17 @@ button { font: inherit; }
 .source-status.is-excluded { opacity: .45; filter: grayscale(1); border-style: dashed; }
 .source-status.is-excluded:hover { opacity: .7; }
 .warnings { display: grid; gap: 2px; margin-top: 5px; color: #e8c18a; line-height: 1.3; }
-.loading, .initial-loading { display: grid; min-height: 100vh; place-items: center; color: #c7d5e5; }
-.initial-loading { background: radial-gradient(circle at 50% 35%, #17283c 0, #0a1019 58%); }
+.loading { display: grid; min-height: 100vh; place-items: center; color: #c7d5e5; }
+.placeholder-block { display: block; border-radius: 4px; background: linear-gradient(90deg, #172334 0%, #22324a 50%, #172334 100%); background-size: 200% 100%; animation: placeholder-pulse 1.4s ease-in-out infinite; }
+.placeholder-total { width: min(260px, 60vw); height: 46px; margin: 4px 0 6px; }
+.placeholder-value { width: 64px; height: 14px; margin-top: 3px; }
+.placeholder-chart { height: 100%; }
+.placeholder-row { display: grid; grid-template-columns: 7px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid #223044; }
+.placeholder-row:last-child { border-bottom: 0; }
+.placeholder-dot { width: 7px; height: 7px; border-radius: 50%; }
+.placeholder-label { width: 70%; height: 12px; }
+@keyframes placeholder-pulse { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .placeholder-block { animation: none; } }
 .scan-overlay { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(5, 10, 17, .38); backdrop-filter: blur(11px); -webkit-backdrop-filter: blur(11px); }
 .scan-overlay-card { width: min(430px, calc(100vw - 48px)); padding: 32px 30px 28px; border: 1px solid rgba(112, 170, 222, .42); border-radius: 18px; background: rgba(16, 26, 39, .94); box-shadow: 0 24px 80px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06); text-align: center; }
 .scan-overlay-card .section-kicker { margin-bottom: 8px; }

@@ -4,6 +4,13 @@ User-facing changes in each TokenStats release. Entries are grouped under
 `New`, `Improved`, `Fixed`, `Pricing`, and `Platform`. The newest version must
 match `package.json`; the test suite and release workflow enforce this.
 
+## [0.1.21] - 2026-12-09
+
+### Improved
+- The dashboard appears as soon as the window opens. Until the first numbers are available it shows the dashboard layout with placeholders instead of an empty window.
+- During a startup or manual refresh, the dashboard fills in while the harnesses are being read, instead of only after every harness is done. A first scan no longer shows an empty dashboard for the whole import, and after a few days away today's usage appears as it is imported.
+- The dashboard opens faster. The local database now indexes usage by time, so the dashboard and the tray summary read only the selected period instead of all stored usage. On the reference machine, with 147,000 stored events, the Today view loads in 2 ms instead of 128 ms.
+
 ## [0.1.20] - 2026-12-08
 
 ### Fixed
@@ -12,6 +19,7 @@ match `package.json`; the test suite and release workflow enforce this.
 - A Claude Code response written on several lines is counted with its largest token counts and the time of its first line.
 - A Claude Code message that appears in two session files is counted once.
 - Claude Code rows imported by versions before 0.1.6 now store input including cache reads and writes, so the cache hit rate no longer exceeds 100%. TokenStats saves a verified backup of the local database first.
+
 
 ## [0.1.19] - 2026-12-08
 
