@@ -108,10 +108,10 @@ renderer and tray show the available/downloaded state; the first user action
 starts download and the second action calls install-and-restart. The updater
 does not run for development builds, Windows builds, RPM installs without an
 AppImage runtime, or the current macOS ZIP validation artifact. The main
-process keeps an existing
-user AppImage launcher synchronized at startup and on the updater's
-`appimage-filename-updated` event; RPM desktop integration remains package
-manager-owned.
+process updates an existing
+user AppImage launcher on the updater's `appimage-filename-updated` event and,
+at startup, only when the AppImage the launcher starts no longer exists; RPM
+desktop integration remains package manager-owned.
 
 Electron's built-in [`autoUpdater`](https://www.electronjs.org/docs/latest/api/auto-updater/)
 documents macOS and Windows support and does not provide a built-in Linux

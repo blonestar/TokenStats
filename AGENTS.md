@@ -35,7 +35,10 @@
   created through the release publish path. Future published releases must use
   the same path. `v0.1.4` uses a stable local AppImage filename and synchronizes
   existing user desktop launchers when the updater changes the AppImage path;
-  RPM launcher integration remains package-manager-owned.
+  at startup (`src/main/appimage-launcher.ts`, `onlyIfMissing`) a launcher is
+  changed only when the AppImage it starts no longer exists, so running another
+  copy does not take it over. RPM launcher integration remains
+  package-manager-owned.
   RPM, Windows clean-machine/support, macOS clean-machine/production support,
   and broader distribution readiness remain unverified; publication does not establish those
   claims.

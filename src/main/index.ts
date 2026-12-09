@@ -118,9 +118,9 @@ function publishScanComplete(result: ScanResult): void {
   updateTrayTooltip()
 }
 
-function syncAppImageLauncher(appImagePath: string | undefined): void {
+function syncAppImageLauncher(appImagePath: string | undefined, onlyIfMissing = false): void {
   if (!appImagePath) return
-  syncAppImageDesktopEntry({ appImagePath, home: app.getPath('home'), xdgDataHome: process.env.XDG_DATA_HOME })
+  syncAppImageDesktopEntry({ appImagePath, home: app.getPath('home'), xdgDataHome: process.env.XDG_DATA_HOME, onlyIfMissing })
 }
 
 function formatTokens(value: number): string {
@@ -463,7 +463,8 @@ app.whenReady().then(() => {
   app.on('child-process-gone', (_event, details) => {
     if (details.type === 'GPU' && details.reason !== 'clean-exit') errorLog?.record('gpu', summarizeError({ name: 'GpuProcessGone', code: details.reason }, details.exitCode))
   })
-  syncAppImageLauncher(process.env.APPIMAGE)
+  // Startup only repairs a launcher whose AppImage is gone; the updater's rename event always updates it.
+  syncAppImageLauncher(process.env.APPIMAGE, true)
   updateSettings = loadUpdateSettings(userDataPath)
   refreshSettings = loadRefreshSettings(userDataPath)
   const knownSourceIds = sourceDefinitions.map((source) => source.sourceId)
@@ -525,7 +526,7 @@ app.whenReady().then(() => {
     settings: updateSettings,
     onStateChange: publishUpdateState,
     canInstall: () => !scanRunning && !resetRunning,
-    onAppImagePathChange: syncAppImageLauncher
+    onAppImagePathChange: (appImagePath) => syncAppImageLauncher(appImagePath)
   })
   refreshScheduler = new RefreshScheduler(runScheduledScan)
   createTray()

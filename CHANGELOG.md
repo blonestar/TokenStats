@@ -7,6 +7,7 @@ match `package.json`; the test suite and release workflow enforce this.
 ## [0.1.22] - 2026-12-09
 
 ### Fixed
+- Starting a second copy of the AppImage, such as a fresh download, no longer points your desktop launcher at that copy. The launcher changes only when the updater renames the AppImage or when the AppImage it starts no longer exists.
 - The changelog in Settings no longer links each version to a GitHub release page, which did not exist for versions that were never published. One link at the end of the changelog now opens the list of published releases.
 
 ## [0.1.21] - 2026-12-09

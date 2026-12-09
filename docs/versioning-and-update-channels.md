@@ -160,8 +160,11 @@ The implemented defaults and Settings options for packaged Linux AppImages are:
 - no automatic installation or silent restart.
 
 The packaged AppImage is expected to remain at a persistent writable local path.
-The main process repairs an existing user launcher when the current AppImage
-path changes, including legacy versioned installations.
+The main process points an existing user launcher at the new AppImage when the
+updater reports a renamed file. At startup it changes the launcher only when the
+AppImage the launcher starts no longer exists, which repairs legacy versioned
+installations; starting another copy, such as a fresh download, leaves a
+working launcher unchanged.
 
 Nightly, RPM, and the current macOS ZIP do not yet use this updater path.
 
@@ -218,7 +221,7 @@ The proposed sequence is:
 8. The app presents `Install and restart` or equivalent explicit confirmation.
 9. The app gracefully closes its windows and background process.
 10. The Linux AppImage updater installs the already verified artifact.
-11. TokenStats restarts, synchronizes the user launcher, and selects the same
+11. TokenStats restarts, repairs the user launcher if its AppImage is gone, and selects the same
     channel/profile.
 12. The new process runs database migrations before ingestion.
 13. The app validates key invariants, restores monitoring state, and reports
