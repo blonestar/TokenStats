@@ -47,6 +47,28 @@ describe('AppImage desktop launcher synchronization', () => {
     }
   })
 
+  it('at startup leaves a launcher whose AppImage still exists unchanged', () => {
+    const installed = mkdtempSync(join(tmpdir(), 'tokenstats-appimage-installed-'))
+    const installedPath = join(installed, 'TokenStats-linux-x86_64.AppImage')
+    writeFileSync(installedPath, '')
+    const content = `[Desktop Entry]\nExec="${installedPath}" %U\n`
+    try {
+      withDesktopEntry(content, (home, desktopPath) => {
+        expect(syncAppImageDesktopEntry({ appImagePath: '/tmp/Downloads/TokenStats-linux-x86_64.AppImage', home, onlyIfMissing: true })).toBe(false)
+        expect(readFileSync(desktopPath, 'utf8')).toBe(content)
+      })
+    } finally {
+      rmSync(installed, { recursive: true, force: true })
+    }
+  })
+
+  it('at startup repairs a launcher whose AppImage no longer exists', () => {
+    withDesktopEntry('[Desktop Entry]\nExec=/nonexistent/TokenStats-0.1.3-linux-x86_64.AppImage %U\n', (home, desktopPath) => {
+      expect(syncAppImageDesktopEntry({ appImagePath: '/tmp/TokenStats-linux-x86_64.AppImage', home, onlyIfMissing: true })).toBe(true)
+      expect(readFileSync(desktopPath, 'utf8')).toContain('Exec="/tmp/TokenStats-linux-x86_64.AppImage" %U')
+    })
+  })
+
   it('does not rewrite non-AppImage launchers or missing desktop entries', () => {
     expect(replaceAppImageExec('[Desktop Entry]\nExec=/opt/TokenStats/tokenstats %U\n', '/tmp/TokenStats-linux-x86_64.AppImage')).toBeUndefined()
     const home = mkdtempSync(join(tmpdir(), 'tokenstats-appimage-missing-'))

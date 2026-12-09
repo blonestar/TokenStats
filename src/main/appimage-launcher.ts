@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 
 export const TOKENSTATS_DESKTOP_FILE = 'local.tokenstats.app.desktop'
@@ -52,11 +52,24 @@ export function replaceAppImageExec(content: string, appImagePath: string): stri
   return changed ? lines.join('\n') : undefined
 }
 
-export function syncAppImageDesktopEntry(options: { appImagePath: string; home: string; xdgDataHome?: string; desktopFileName?: string }): boolean {
+function launchesExistingAppImage(content: string): boolean {
+  return content.split('\n').some((line) => {
+    const command = parseExecCommand(line.endsWith('\r') ? line.slice(0, -1) : line)
+    return command !== undefined && isAppImagePath(command.executable) && existsSync(command.executable)
+  })
+}
+
+/**
+ * Points the user's desktop launcher at `appImagePath`. With `onlyIfMissing`
+ * (the startup repair), a launcher whose AppImage still exists is left alone,
+ * so starting another copy, such as a fresh download, does not take it over.
+ */
+export function syncAppImageDesktopEntry(options: { appImagePath: string; home: string; xdgDataHome?: string; desktopFileName?: string; onlyIfMissing?: boolean }): boolean {
   if (!isAbsolute(options.home) || !isAppImagePath(options.appImagePath)) return false
   const desktopPath = join(applicationsDirectory(options.home, options.xdgDataHome), options.desktopFileName ?? TOKENSTATS_DESKTOP_FILE)
   try {
     const current = readFileSync(desktopPath, 'utf8')
+    if (options.onlyIfMissing && launchesExistingAppImage(current)) return false
     const updated = replaceAppImageExec(current, options.appImagePath)
     if (updated === undefined) return false
     writeFileSync(desktopPath, updated, 'utf8')

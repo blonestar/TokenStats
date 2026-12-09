@@ -58,10 +58,11 @@ macOS release-job requirement; its macOS arm64 artifact remains in internal
 `v0.1.0`.
 
 The AppImage release uses the stable local filename
-`TokenStats-linux-x86_64.AppImage`. The main process synchronizes an existing
-user desktop launcher at startup and when the AppImage updater reports a renamed
-file, so legacy versioned launchers follow the installed AppImage without
-changing the RPM launcher.
+`TokenStats-linux-x86_64.AppImage`. The main process updates an existing user
+desktop launcher when the AppImage updater reports a renamed file and, at
+startup, only when the AppImage the launcher starts no longer exists, so legacy
+versioned launchers follow the installed AppImage, another copy does not take
+over a working launcher, and the RPM launcher is unchanged.
 
 The implemented current-user source set is Codex, Claude Code, and experimental
 GitHub Copilot on Fedora. Exact supported OS versions and later platforms remain
