@@ -58,6 +58,8 @@ export type UpdateState = { status: UpdateStatus; version: string | null; progre
 export type DiagnosticsPathProbe = { path: string; exists: boolean; kind: 'directory' | 'file' | 'other' | 'missing'; files: number | null; jsonlFiles: number | null; topLevelDirectories: string[]; truncated: boolean; error: string | null }
 /** One folder a multi-root source reads; counts only. */
 export type DiagnosticsSourceLocation = { label: string; path: string; exists: boolean; transcripts: number; unreadable: number; sessionFolders: number | null; transcriptFolders: number | null }
+/** A provider-specific fact for problem reports: counts, versions, or field numbers, never content or paths. */
+export type DiagnosticsDetail = { label: string; value: string }
 export type DiagnosticsSource = {
   sourceId: string
   label: string
@@ -71,6 +73,7 @@ export type DiagnosticsSource = {
   fileListingError: string | null
   relatedFiles: Array<{ label: string; path: string; kind: DiagnosticsPathProbe['kind'] }>
   locations: DiagnosticsSourceLocation[]
+  details: DiagnosticsDetail[]
   events: number
   includedEvents: number
   firstEventAt: string | null

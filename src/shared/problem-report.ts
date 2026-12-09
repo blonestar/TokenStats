@@ -67,6 +67,7 @@ export function formatDiagnostics(report: DiagnosticsReport): string {
       `  root: ${source.root} · ${source.rootExists ? 'exists' : 'missing'} · matching files ${count(source.matchingFiles, source.fileListingError)}`,
       ...source.relatedFiles.map((file) => `  ${file.label}: ${file.path} · ${file.kind}`),
       ...source.locations.map(locationLine),
+      ...source.details.map((detail) => `  ${detail.label}: ${detail.value}`),
       `  events: ${source.events} (${source.includedEvents} included) · ${day(source.firstEventAt)} → ${day(source.lastEventAt)}`,
       `  last successful scan: ${source.lastSuccessfulScan ?? 'never'} · warnings in recent runs: ${source.recentRunWarnings}`,
       `  env overrides: ${Object.entries(source.envOverrides).map(([name, set]) => `${name}=${set ? 'set' : 'unset'}`).join(', ') || 'none'}`

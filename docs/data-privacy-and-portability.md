@@ -35,7 +35,11 @@ from response IDs or usage tuples, never from paths, offsets, or content. Its
 `codex-thread-keys@1` migration first creates and verifies a local backup,
 then re-keys earlier Codex rows; the next scan rebuilds each thread that still
 has a rollout file and keeps rows of threads without one
-([codex-usage.md](codex-usage.md)). Copilot selects one view per
+([codex-usage.md](codex-usage.md)). Antigravity CLI conversation databases
+are opened read-only, and only the token counts, model ID, response ID, and
+request time in the `gen_metadata` table are decoded; the `steps` table with
+the conversation is never read ([antigravity-usage.md](antigravity-usage.md)).
+Copilot selects one view per
 session (per-request usage records, per-request rows of the CLI session store,
 or the latest cumulative snapshot) and never sums views. From the session
 store it reads only the session ID, model, timestamp, and token columns of

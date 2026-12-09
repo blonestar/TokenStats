@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readdirSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
-import type { DiagnosticsPathProbe, DiagnosticsReport, ErrorLogEntry, DiagnosticsSource, DiagnosticsSourceLocation, RefreshSettings, SourceSettings, UpdateSettings, UpdateStatus } from '../../shared/contracts'
+import type { DiagnosticsDetail, DiagnosticsPathProbe, DiagnosticsReport, ErrorLogEntry, DiagnosticsSource, DiagnosticsSourceLocation, RefreshSettings, SourceSettings, UpdateSettings, UpdateStatus } from '../../shared/contracts'
 import type { DiagnosticsSnapshot } from '../database'
 import type { ProviderSource } from '../ingestion/contracts'
 import { anonymizePath, redactUserText, type PathContext } from './anonymize'
@@ -16,6 +16,8 @@ const MAX_PROBE_ENTRIES = 20_000
 const MAX_TOP_LEVEL_DIRECTORIES = 25
 const MAX_WARNING_LENGTH = 200
 const MAX_REPORTED_ERRORS = 10
+const SAFE_DETAIL_LABEL = /^[A-Za-z0-9][A-Za-z0-9 ,()./_-]{0,59}$/
+const MAX_DETAILS = 30
 const SAFE_DIRECTORY_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,63}$/
 
 export type DiagnosticsInput = {
@@ -99,6 +101,7 @@ function alternativeLocations(input: DiagnosticsInput): Array<{ label: string; p
     locations.push({ label: 'Claude Desktop (APPDATA)', path: join(appData, 'Claude') }, { label: 'Claude Desktop (LOCALAPPDATA)', path: join(localAppData, 'Claude') }, { label: 'Claude Desktop installer (LOCALAPPDATA)', path: join(localAppData, 'AnthropicClaude') })
   }
   if (system.platform === 'darwin') locations.push({ label: 'Claude Desktop', path: join(home, 'Library', 'Application Support', 'Claude') })
+  locations.push({ label: 'Antigravity IDE (not read)', path: join(home, '.gemini', 'antigravity') })
   return locations
 }
 
@@ -107,6 +110,14 @@ function describeLocations(source: ProviderSource, context: PathContext): Diagno
     return (source.locations?.(source.root) ?? []).map((location) => ({ ...location, path: anonymizePath(location.path, context), exists: pathKind(location.path) === 'directory' }))
   } catch {
     return []
+  }
+}
+
+function describeDetails(source: ProviderSource, context: PathContext): DiagnosticsDetail[] {
+  try {
+    return (source.details?.(source.root) ?? []).filter(({ label }) => SAFE_DETAIL_LABEL.test(label)).slice(0, MAX_DETAILS).map(({ label, value }) => ({ label, value: redactUserText(String(value), context).slice(0, MAX_WARNING_LENGTH) }))
+  } catch (error) {
+    return [{ label: 'Details unavailable', value: errorCode(error) }]
   }
 }
 
@@ -133,6 +144,7 @@ function describeSource(source: ProviderSource, input: DiagnosticsInput, context
     fileListingError,
     relatedFiles: (source.relatedFiles ?? []).map(({ label, path }) => ({ label, path: anonymizePath(path, context), kind: pathKind(path) })),
     locations: describeLocations(source, context),
+    details: describeDetails(source, context),
     events: events?.events ?? 0,
     includedEvents: events?.includedEvents ?? 0,
     firstEventAt: events?.firstEventAt ?? null,

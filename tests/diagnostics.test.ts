@@ -82,9 +82,10 @@ describe('diagnostics collector', () => {
 
     expect(report.alternativeLocations).toEqual([
       expect.objectContaining({ label: 'Claude XDG config', path: '~/.config/claude', kind: 'directory', files: 1, topLevelDirectories: ['statsig'] }),
-      expect.objectContaining({ label: 'Claude Desktop', path: '~/.config/Claude', kind: 'missing' })
+      expect.objectContaining({ label: 'Claude Desktop', path: '~/.config/Claude', kind: 'missing' }),
+      expect.objectContaining({ label: 'Antigravity IDE (not read)', path: '~/.gemini/antigravity', kind: 'missing' })
     ])
-    expect(report.recentScanRuns).toHaveLength(3)
+    expect(report.recentScanRuns).toHaveLength(4)
     expect(report.recentScanRuns.flatMap((run) => run.warnings)).toContain('Skipped malformed or invalid Claude usage record.')
     expect(report.settings.excludedSourceIds).toEqual(['copilot-current-user'])
     expect(report.database.schemaVersion).toBe(10)
@@ -100,7 +101,7 @@ describe('diagnostics collector', () => {
     const claude = report.sources.find((source) => source.sourceId === 'claude-current-user')!
     expect(claude).toMatchObject({ root: '$CLAUDE_CONFIG_DIR/projects', rootExists: true, matchingFiles: 1, envOverrides: { CLAUDE_CONFIG_DIR: true } })
     expect(report.sources.find((source) => source.sourceId === 'codex-current-user')?.envOverrides).toEqual({ CODEX_HOME: true })
-    expect(report.alternativeLocations.map((location) => location.path)).toEqual(['~/.codex/sessions', '~/.claude/projects', '~/.config/claude', '~/.config/Claude'])
+    expect(report.alternativeLocations.map((location) => location.path)).toEqual(['~/.codex/sessions', '~/.claude/projects', '~/.config/claude', '~/.config/Claude', '~/.gemini/antigravity'])
     expectNoLeaks(report, base)
   })
 
@@ -113,7 +114,8 @@ describe('diagnostics collector', () => {
     expect(report.alternativeLocations).toEqual([
       expect.objectContaining({ label: 'Claude Desktop (APPDATA)', path: '%APPDATA%\\Claude', kind: 'directory', files: 2, jsonlFiles: 0, topLevelDirectories: ['Local Storage'] }),
       expect.objectContaining({ label: 'Claude Desktop (LOCALAPPDATA)', path: '%LOCALAPPDATA%\\Claude', exists: false, kind: 'missing' }),
-      expect.objectContaining({ label: 'Claude Desktop installer (LOCALAPPDATA)', path: '%LOCALAPPDATA%\\AnthropicClaude', exists: false })
+      expect.objectContaining({ label: 'Claude Desktop installer (LOCALAPPDATA)', path: '%LOCALAPPDATA%\\AnthropicClaude', exists: false }),
+      expect.objectContaining({ label: 'Antigravity IDE (not read)', path: '%USERPROFILE%\\.gemini\\antigravity', exists: false })
     ])
     const text = JSON.stringify(report)
     expect(text).not.toContain('claude_desktop_config')
@@ -125,7 +127,7 @@ describe('diagnostics collector', () => {
     const { input, home, base } = fixture({ platform: 'darwin', homeParent: ['Users'] })
     write(join(home, 'Library', 'Application Support', 'Claude', 'logs', 'main.log'), 'CLAUDE-CONTENT-SENTINEL')
     const report = collectDiagnostics(input)
-    expect(report.alternativeLocations.at(-1)).toMatchObject({ label: 'Claude Desktop', path: '~/Library/Application Support/Claude', files: 1, topLevelDirectories: ['logs'] })
+    expect(report.alternativeLocations.at(-2)).toMatchObject({ label: 'Claude Desktop', path: '~/Library/Application Support/Claude', files: 1, topLevelDirectories: ['logs'] })
     expectNoLeaks(report, base)
   })
 
