@@ -293,9 +293,9 @@ button:focus-visible { outline: 3px solid #e9f4ff; outline-offset: 3px; }
 .changelog-toggle time { color: #94a5ba; font-size: 12px; }
 .changelog-counts { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .changelog-panel { padding: 0 6px 16px 30px; }
-.changelog-panel > a { display: inline-block; margin-top: 12px; color: #79baf8; font-size: 12px; text-decoration: none; }
-.changelog-panel > a:hover { color: #a9d3fb; text-decoration: underline; }
-.changelog-panel > a:focus-visible { outline: 2px solid #68aef1; outline-offset: 2px; border-radius: 2px; }
+.changelog-releases { display: inline-block; margin-top: 12px; color: #79baf8; font-size: 12px; text-decoration: none; }
+.changelog-releases:hover { color: #a9d3fb; text-decoration: underline; }
+.changelog-releases:focus-visible { outline: 2px solid #68aef1; outline-offset: 2px; border-radius: 2px; }
 .changelog-installed { padding: 2px 7px; border: 1px solid #3a6389; border-radius: 99px; background: #16263a; color: #bfe3ff; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .changelog-release ul { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 0; padding: 0; list-style: none; }
 .changelog-release ul li { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: baseline; gap: 12px; color: #dbe5f0; font-size: 13px; line-height: 1.5; }

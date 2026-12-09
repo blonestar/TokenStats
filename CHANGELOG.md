@@ -4,6 +4,11 @@ User-facing changes in each TokenStats release. Entries are grouped under
 `New`, `Improved`, `Fixed`, `Pricing`, and `Platform`. The newest version must
 match `package.json`; the test suite and release workflow enforce this.
 
+## [0.1.22] - 2026-12-09
+
+### Fixed
+- The changelog in Settings no longer links each version to a GitHub release page, which did not exist for versions that were never published. One link at the end of the changelog now opens the list of published releases.
+
 ## [0.1.21] - 2026-12-09
 
 ### Improved

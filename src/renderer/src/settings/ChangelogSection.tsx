@@ -20,10 +20,11 @@ export function ChangelogSection({ version }: { version: string | null }): React
     if (!next.delete(releaseVersion)) next.add(releaseVersion)
     return next
   })
-  return <SettingsSection title="Changelog" description="What changed in each TokenStats release, newest first.">
+  return <SettingsSection title="Changelog" description="What changed in each TokenStats version, newest first. Not every version is published as a GitHub release.">
     <ol className="changelog">
       {releases.map((release) => <ChangelogItem key={release.version} release={release} installed={release.version === version} open={openVersions.has(release.version)} onToggle={() => toggle(release.version)} />)}
     </ol>
+    <a className="changelog-releases" href={`${PROJECT_URL}/releases`} target="_blank" rel="noreferrer">Published releases on GitHub</a>
   </SettingsSection>
 }
 
@@ -42,7 +43,6 @@ function ChangelogItem({ release, installed, open, onToggle }: { release: Change
       <ul>
         {entries.map((entry, index) => <li key={index}><span className={`change-badge is-${entry.type.toLowerCase()}`}>{entry.type}</span><span>{entry.text}</span></li>)}
       </ul>
-      <a href={`${PROJECT_URL}/releases/tag/v${release.version}`} target="_blank" rel="noreferrer">Release on GitHub</a>
     </div>}
   </li>
 }
