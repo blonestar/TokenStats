@@ -9,11 +9,9 @@ import { providerMigrations, sourceDefinitions } from '../src/main/providers/reg
 const cleanup: Array<{ database: TokenDatabase; directory: string }> = []
 
 afterEach(() => {
-  while (cleanup.length) {
-    const item = cleanup.pop()!
-    item.database.close()
-    rmSync(item.directory, { recursive: true, force: true })
-  }
+  const items = cleanup.splice(0)
+  for (const item of items) item.database.close()
+  for (const directory of new Set(items.map((item) => item.directory))) rmSync(directory, { recursive: true, force: true })
 })
 
 describe('database reset support', () => {
