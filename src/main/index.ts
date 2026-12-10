@@ -456,7 +456,12 @@ function saveScreenshot(): Promise<SaveReportResult> {
 process.on('uncaughtExceptionMonitor', (error) => { errorLog?.record('main', summarizeError(error)) })
 process.on('unhandledRejection', (reason) => { errorLog?.record('main', summarizeError(reason)) })
 
-app.whenReady().then(() => {
+// A second process would scan into the same SQLite database and add a second tray icon, so it hands off to the running one.
+const hasInstanceLock = app.requestSingleInstanceLock()
+if (!hasInstanceLock) app.quit()
+else app.on('second-instance', () => { if (app.isReady()) createWindow() })
+
+if (hasInstanceLock) app.whenReady().then(() => {
   const userDataPath = app.getPath('userData')
   errorLog = new ErrorLog(join(userDataPath, 'error-log.json'))
   // GPU process failures (for example a Mesa driver the sandbox cannot load) leave the window blank or unaccelerated.
@@ -526,7 +531,10 @@ app.whenReady().then(() => {
     settings: updateSettings,
     onStateChange: publishUpdateState,
     canInstall: () => !scanRunning && !resetRunning,
-    onAppImagePathChange: (appImagePath) => syncAppImageLauncher(appImagePath)
+    onAppImagePathChange: (appImagePath) => syncAppImageLauncher(appImagePath),
+    // The updater starts the new AppImage before this process exits, so the new process must be able to take the lock.
+    onInstallStart: () => app.releaseSingleInstanceLock(),
+    onInstallFailed: () => { app.requestSingleInstanceLock() }
   })
   refreshScheduler = new RefreshScheduler(runScheduledScan)
   createTray()

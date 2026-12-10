@@ -7,9 +7,13 @@ type Listener = (...args: any[]) => void
 
 const mocks = vi.hoisted(() => {
   let beforeQuit: (() => void) | undefined
+  let secondInstance: (() => void) | undefined
   const handlers = new Map<string, (...args: never[]) => unknown>()
 
   const app = {
+    requestSingleInstanceLock: vi.fn(() => true),
+    releaseSingleInstanceLock: vi.fn(),
+    isReady: vi.fn(() => true),
     whenReady: vi.fn(() => Promise.resolve()),
     isPackaged: true,
     getAppPath: vi.fn(() => process.cwd()),
@@ -17,6 +21,7 @@ const mocks = vi.hoisted(() => {
     getVersion: vi.fn(() => 'test-version'),
     on: vi.fn((event: string, callback: Listener) => {
       if (event === 'before-quit') beforeQuit = callback
+      if (event === 'second-instance') secondInstance = callback
     }),
     quit: vi.fn(() => {
       const callback = beforeQuit
@@ -102,7 +107,7 @@ const mocks = vi.hoisted(() => {
   const updateListeners = new Map<string, (...args: unknown[]) => void>()
   const autoUpdater = { autoDownload: true, autoInstallOnAppQuit: true, on: vi.fn((event: string, listener: (...args: unknown[]) => void) => { updateListeners.set(event, listener); return autoUpdater }), checkForUpdates: vi.fn(async () => undefined), downloadUpdate: vi.fn(async () => undefined), quitAndInstall: vi.fn(), emit: (event: string, ...args: unknown[]) => updateListeners.get(event)?.(...args) }
 
-  return { app, beforeQuit: () => beforeQuit?.(), BrowserWindow: FakeBrowserWindow, Tray: FakeTray, Menu, nativeImage, dialog, ipcMain, autoUpdater, handlers }
+  return { app, beforeQuit: () => beforeQuit?.(), secondInstance: () => secondInstance?.(), BrowserWindow: FakeBrowserWindow, Tray: FakeTray, Menu, nativeImage, dialog, ipcMain, autoUpdater, handlers }
 })
 
 vi.mock('../src/main/scan-runner', () => import('./support/in-process-scan'))
@@ -188,6 +193,19 @@ describe('window and tray lifecycle', () => {
     expect(window.isVisible()).toBe(false)
     expect(mocks.app.quit).not.toHaveBeenCalled()
     expect(menuLabels()).toEqual(['Show window', 'Exit TokenStats'])
+  })
+
+  it('takes the single-instance lock and shows the hidden window when a second copy starts', () => {
+    expect(mocks.app.requestSingleInstanceLock).toHaveBeenCalledTimes(1)
+    window.hide()
+    expect(window.isVisible()).toBe(false)
+
+    mocks.secondInstance()
+
+    expect(window.isVisible()).toBe(true)
+    expect(mocks.BrowserWindow.instances).toHaveLength(1)
+    expect(menuLabels()).toEqual(['Hide window', 'Exit TokenStats'])
+    window.hide()
   })
 
   it('shows the window through the tray action', () => {

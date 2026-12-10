@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => {
   const handlers = new Map<string, (...args: never[]) => unknown>()
   let beforeQuit: (() => void) | undefined
   const app = {
+    requestSingleInstanceLock: vi.fn(() => true),
     whenReady: vi.fn(() => Promise.resolve()),
     isPackaged: true,
     getPath: vi.fn(),

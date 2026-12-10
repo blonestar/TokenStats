@@ -14,6 +14,7 @@ match `package.json`; the test suite and release workflow enforce this.
 - A problem report now helps find out why Codex, Claude Code, or GitHub Copilot usage looks wrong or is missing. For each harness it lists the tool versions in your files, how many files and usage records were read or skipped and why, new or missing token fields, models, and the token totals found in the files. Next to these it shows what TokenStats has stored: token totals, events per parser version and per model, and how many files have been imported. It contains no content, file names, or session IDs.
 
 ### Fixed
+- Only one TokenStats can run at a time. Starting it again, from the launcher or another copy of the AppImage, opens the window of the running TokenStats instead of a second app with its own tray icon and scans. Installing an update still restarts into the new version.
 - Starting a second copy of the AppImage, such as a fresh download, no longer points your desktop launcher at that copy. The launcher changes only when the updater renames the AppImage or when the AppImage it starts no longer exists.
 - The changelog in Settings no longer links each version to a GitHub release page, which did not exist for versions that were never published. One link at the end of the changelog now opens the list of published releases.
 

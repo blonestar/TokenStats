@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => {
   const windows: Array<{ webContents: { setWindowOpenHandler: { mock: { calls: unknown[][] } } } }> = []
   let beforeQuit: (() => void) | undefined
   const app = {
+    requestSingleInstanceLock: vi.fn(() => true),
     whenReady: vi.fn(() => Promise.resolve()),
     isPackaged: true,
     getPath: vi.fn(),

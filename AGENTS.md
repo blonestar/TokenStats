@@ -311,7 +311,13 @@
   usage is imported, the observed token totals for today and the current
   month with an estimated API-equivalent cost, refreshed when a scan or reset
   completes. The tray menu exposes Show/Hide window and an explicit Exit
-  action that fully quits the app. The Fedora RPM target supplies the
+  action that fully quits the app. Only one instance runs per OS user:
+  `src/main/index.ts` takes `app.requestSingleInstanceLock()` at load, a
+  second process quits before initializing, and the running one shows its
+  window on `second-instance`. Because the AppImage updater starts the new
+  AppImage before the old process exits, `UpdateController` calls
+  `onInstallStart` (releases the lock) before `quitAndInstall` and
+  `onInstallFailed` (takes it back) if installation fails. The Fedora RPM target supplies the
   standard desktop launcher and Utilities menu registration; automatic login
   startup is not enabled. Every app start runs a source scan. Scans run in a
   `worker_threads` worker (`src/main/scan-worker.ts`, started by

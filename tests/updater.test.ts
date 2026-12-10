@@ -96,6 +96,22 @@ describe('update controller', () => {
     expect(controller.getState()).toMatchObject({ status: 'error', message: 'Update installation failed. Try again.' })
   })
 
+  it('releases the single-instance lock for the restarted AppImage and takes it back if installation fails', () => {
+    const { driver, emit } = fakeDriver()
+    const calls: string[] = []
+    const controller = new UpdateController({ driver, enabled: true, onStateChange: () => undefined, onInstallStart: () => calls.push('release'), onInstallFailed: () => calls.push('acquire') })
+    emit('update-downloaded', { version: '0.1.1' })
+    driver.quitAndInstall.mockImplementationOnce(() => { calls.push('install'); emit('error') })
+
+    controller.installUpdate()
+    expect(calls).toEqual(['release', 'install', 'acquire'])
+
+    emit('update-downloaded', { version: '0.1.1' })
+    driver.quitAndInstall.mockImplementationOnce(() => { throw new Error('installer unavailable') })
+    controller.installUpdate()
+    expect(calls).toEqual(['release', 'install', 'acquire', 'release', 'acquire'])
+  })
+
   it('reports a renamed AppImage so the desktop launcher can follow it', () => {
     const { driver, emit } = fakeDriver()
     const onAppImagePathChange = vi.fn()
