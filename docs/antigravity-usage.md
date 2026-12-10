@@ -10,7 +10,12 @@ Google replaced Gemini CLI with Antigravity CLI (`agy`). TokenStats reads the
 usage that `agy` stores for each conversation. The source ID is
 `antigravity-current-user`, and the parser version is `antigravity-sqlite-v1`.
 The source is labeled experimental until the parser has been checked against
-more conversations, models, and platforms.
+more conversations, models, and platforms. Until then it is off by default
+(`offByDefault` in its source definition): it starts hidden and excluded from
+statistics until the user turns it on in Settings → Harnesses. It is still
+scanned, so turning it on shows its full history. `source-settings.json`
+records the source IDs the user has had a choice about (`seenSourceIds`), so a
+settings file written before the source existed also starts with it off.
 
 ## Where the data is
 

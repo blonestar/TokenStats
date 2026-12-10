@@ -9,7 +9,7 @@ import { listCounts, tally } from './diagnostics/details'
 
 const SOURCE_ID = 'antigravity-current-user'
 const PARSER_VERSION = 'antigravity-sqlite-v1'
-const SOURCE_DEFINITION: SourceDefinition = { sourceId: SOURCE_ID, providerId: 'antigravity', label: 'Antigravity CLI (experimental)', kind: 'antigravity' }
+const SOURCE_DEFINITION: SourceDefinition = { sourceId: SOURCE_ID, providerId: 'antigravity', label: 'Antigravity CLI (experimental)', kind: 'antigravity', offByDefault: true }
 const MAX_WARNINGS = 20
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/
 const CONVERSATION_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.db$/i

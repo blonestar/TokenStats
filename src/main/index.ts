@@ -468,7 +468,7 @@ app.whenReady().then(() => {
   updateSettings = loadUpdateSettings(userDataPath)
   refreshSettings = loadRefreshSettings(userDataPath)
   const knownSourceIds = sourceDefinitions.map((source) => source.sourceId)
-  sourceSettings = loadSourceSettings(userDataPath, knownSourceIds)
+  sourceSettings = loadSourceSettings(userDataPath, knownSourceIds, sourceDefinitions.filter((source) => source.offByDefault).map((source) => source.sourceId))
   scanState = { status: 'scanning', reason: 'startup' }
   databaseFile = join(userDataPath, 'tokenstats.sqlite')
   database = new TokenDatabase(
@@ -495,7 +495,7 @@ app.whenReady().then(() => {
   ipcMain.handle('tokenstats:setSourceSettings', (_event, value: unknown) => {
     const nextSettings = parseSourceSettings(value, knownSourceIds)
     if (!nextSettings) return structuredClone(sourceSettings)
-    saveSourceSettings(userDataPath, nextSettings)
+    saveSourceSettings(userDataPath, nextSettings, knownSourceIds)
     sourceSettings = nextSettings
     updateTrayTooltip()
     return structuredClone(sourceSettings)

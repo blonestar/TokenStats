@@ -15,7 +15,7 @@ afterEach(() => {
   while (directories.length) rmSync(directories.pop()!, { recursive: true, force: true })
 })
 
-const [codex, claude, copilot] = sourceDefinitions.map((source) => source.sourceId)
+const [codex, claude, copilot, antigravity] = sourceDefinitions.map((source) => source.sourceId)
 const now = new Date('2026-09-23T12:00:00Z')
 const event = (sourceId: string, eventId: string, totalTokens: number, model: string): UsageEvent => ({ eventId, sourceId, sessionId: `${sourceId}-session`, occurredAt: '2026-09-23T10:00:00.000Z', relativeFile: 'file-a', byteOffset: 0, parserVersion: 'test', model, inputTokens: totalTokens - 1, outputTokens: 1, cachedInputTokens: 0, cacheWriteInputTokens: 0, reasoningOutputTokens: 0, totalTokens })
 
@@ -44,6 +44,25 @@ describe('source settings', () => {
     const directory = tempDirectory()
     writeFileSync(join(directory, SOURCE_SETTINGS_FILE_NAME), '{not json')
     expect(loadSourceSettings(directory)).toEqual({ hiddenSourceIds: [], excludedSourceIds: [] })
+  })
+
+  it('starts an off-by-default source hidden and excluded until the user saves a choice for it', () => {
+    const directory = tempDirectory()
+    const known = [codex, claude, copilot, antigravity]
+    const off = { hiddenSourceIds: [antigravity], excludedSourceIds: [antigravity] }
+    expect(loadSourceSettings(directory, known, [antigravity])).toEqual(off)
+    // A file written before the source existed has no record of it, so the source still starts off.
+    writeFileSync(join(directory, SOURCE_SETTINGS_FILE_NAME), JSON.stringify({ hiddenSourceIds: [copilot], excludedSourceIds: [] }))
+    expect(loadSourceSettings(directory, known, [antigravity])).toEqual({ hiddenSourceIds: [copilot, antigravity], excludedSourceIds: [antigravity] })
+    // Turning it on is kept across restarts.
+    saveSourceSettings(directory, { hiddenSourceIds: [], excludedSourceIds: [] }, known)
+    expect(loadSourceSettings(directory, known, [antigravity])).toEqual({ hiddenSourceIds: [], excludedSourceIds: [] })
+    saveSourceSettings(directory, off, known)
+    expect(loadSourceSettings(directory, known, [antigravity])).toEqual(off)
+  })
+
+  it('marks only the experimental Antigravity CLI source as off by default', () => {
+    expect(sourceDefinitions.filter((source) => source.offByDefault).map((source) => source.sourceId)).toEqual([antigravity])
   })
 
   it('rejects malformed input, deduplicates IDs, and drops unknown sources', () => {

@@ -35,6 +35,7 @@ export function HarnessesSection({ sources, sourceSettings, onToggleVisible, onT
       })}
     </div>
     <p className="settings-footnote">Claude Code &amp; Desktop reads Claude Code transcripts, including Claude Desktop Code-tab sessions, plus the Cowork and local chat sessions that Claude Desktop stores on this computer. Ordinary claude.ai chats run on Anthropic's servers and keep no local usage records, so they are not counted.</p>
+    <p className="settings-footnote">Experimental harnesses are off until you turn them on here.</p>
     <p className="settings-footnote">A hidden harness is always left out of statistics. Clicking a source card at the bottom of the dashboard also toggles “Include in statistics”.</p>
   </SettingsSection>
 }
