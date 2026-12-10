@@ -7,7 +7,7 @@ match `package.json`; the test suite and release workflow enforce this.
 ## [0.1.22] - 2026-12-09
 
 ### New
-- Antigravity CLI (`agy`), the successor of Gemini CLI, is a new experimental harness, labeled "Antigravity CLI (experimental)". Its format was checked against one real conversation and one model so far. TokenStats reads the token usage of each model request from the conversation databases in `~/.gemini/antigravity-cli/conversations`: input with cache reads, output, and thinking tokens, per model. It never reads the conversation itself. Antigravity has no price list in TokenStats yet, so its cost shows as unknown. The Antigravity desktop editor is not read yet.
+- Antigravity CLI (`agy`), the successor of Gemini CLI, is a new experimental harness, labeled "Antigravity CLI (experimental)". Its format was checked against one real conversation and one model so far. TokenStats reads the token usage of each model request from the conversation databases in `~/.gemini/antigravity-cli/conversations`: input with cache reads, output, and thinking tokens, per model. It never reads the conversation itself. Antigravity has no price list in TokenStats yet, so its cost shows as unknown. The Antigravity desktop editor is not read yet. Because it is experimental, the harness is off by default: turn on "Show on dashboard" and "Include in statistics" in Settings → Harnesses. Its usage is still imported in the background, so turning it on shows its full history.
 - A problem report now includes Antigravity facts: the `agy` version, how many conversations and requests were read or skipped and why, which usage fields appear, models, and token totals in the files. It contains no conversation content or IDs.
 
 ### Improved

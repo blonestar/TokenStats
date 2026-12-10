@@ -22,6 +22,8 @@ export type SourceDefinition = {
   sourceId: string
   providerId: string
   label: string
+  /** Hidden and excluded until the user turns it on in Settings (experimental harnesses). */
+  offByDefault?: boolean
   kind: string
 }
 

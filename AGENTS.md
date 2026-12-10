@@ -84,7 +84,10 @@
   `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`, Claude Desktop session storage,
   GitHub Copilot `${COPILOT_HOME:-~/.copilot}/session-state`, and experimental
   Antigravity CLI `~/.gemini/antigravity-cli/conversations/<uuid>.db` (label
-  "Antigravity CLI (experimental)"). The
+  "Antigravity CLI (experimental)"), which is off by default: its
+  `SourceDefinition.offByDefault` makes `loadSourceSettings` start it hidden
+  and excluded until `source-settings.json` lists it in `seenSourceIds` (written
+  on every save), while it is still scanned. The
   `antigravity-sqlite-v1` parser (`src/main/antigravity.ts`, described in
   `docs/antigravity-usage.md`) opens each conversation database read-only and
   decodes only token counts, `response_model`, `response_id`, and
@@ -519,7 +522,7 @@ readiness.
   independent raw-file computation for all 57 session/model pairs (Opus
   1.52M uncached input and 33.06M cache read; Haiku 244K input), and
   transcript totals matched except for two sessions still being written.
-- Source visibility/inclusion settings persistence/validation, their
+- Source visibility/inclusion settings persistence/validation, the off-by-default experimental source, their
   dashboard and tray filtering, and the source-settings IPC are covered by
   `tests/source-settings.test.ts` and `tests/window-tray.test.ts`.
   The persisted Settings section choice is covered by

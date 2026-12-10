@@ -243,10 +243,13 @@ describe('window and tray lifecycle', () => {
     const getSourceSettings = mocks.handlers.get('tokenstats:getSourceSettings') as unknown as () => unknown
     const getDashboard = mocks.handlers.get('tokenstats:getDashboard') as unknown as (event: unknown, period: unknown) => { totals: { totalTokens: number }; sources: Array<{ sourceId: string; visible: boolean; included: boolean }> }
 
-    expect(setSourceSettings(undefined, { hiddenSourceIds: 'copilot-current-user' })).toEqual({ hiddenSourceIds: [], excludedSourceIds: [] })
+    const experimentalOff = { hiddenSourceIds: ['antigravity-current-user'], excludedSourceIds: ['antigravity-current-user'] }
+    expect(getSourceSettings()).toEqual(experimentalOff)
+    expect(getDashboard(undefined, 'today').sources.find((source) => source.sourceId === 'antigravity-current-user')).toMatchObject({ visible: false, included: false })
+    expect(setSourceSettings(undefined, { hiddenSourceIds: 'copilot-current-user' })).toEqual(experimentalOff)
     expect(setSourceSettings(undefined, { hiddenSourceIds: [], excludedSourceIds: ['copilot-current-user', 'not-a-source'] })).toEqual({ hiddenSourceIds: [], excludedSourceIds: ['copilot-current-user'] })
     expect(getSourceSettings()).toEqual({ hiddenSourceIds: [], excludedSourceIds: ['copilot-current-user'] })
-    expect(JSON.parse(readFileSync(join(directory, 'source-settings.json'), 'utf8'))).toEqual({ hiddenSourceIds: [], excludedSourceIds: ['copilot-current-user'] })
+    expect(JSON.parse(readFileSync(join(directory, 'source-settings.json'), 'utf8'))).toEqual({ hiddenSourceIds: [], excludedSourceIds: ['copilot-current-user'], seenSourceIds: ['codex-current-user', 'claude-current-user', 'copilot-current-user', 'antigravity-current-user'] })
     const dashboard = getDashboard(undefined, 'today')
     expect(dashboard.totals.totalTokens).toBe(0)
     expect(dashboard.sources.find((source) => source.sourceId === 'copilot-current-user')).toMatchObject({ visible: true, included: false })

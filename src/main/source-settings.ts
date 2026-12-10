@@ -23,19 +23,36 @@ export function parseSourceSettings(value: unknown, knownSourceIds?: readonly st
   return { hiddenSourceIds, excludedSourceIds }
 }
 
-export function loadSourceSettings(userDataPath: string, knownSourceIds?: readonly string[]): SourceSettings {
+function readSettingsFile(userDataPath: string): unknown {
   try {
-    return parseSourceSettings(JSON.parse(readFileSync(join(userDataPath, SOURCE_SETTINGS_FILE_NAME), 'utf8')), knownSourceIds) ?? DEFAULT_SOURCE_SETTINGS
+    return JSON.parse(readFileSync(join(userDataPath, SOURCE_SETTINGS_FILE_NAME), 'utf8'))
   } catch {
-    return DEFAULT_SOURCE_SETTINGS
+    return null
   }
 }
 
-export function saveSourceSettings(userDataPath: string, settings: SourceSettings): void {
+/**
+ * Loads the saved settings. A source in `offByDefault` that the saved file has not seen yet (no file, or a file
+ * written before the source existed) starts hidden and excluded; once saved, the user's choice is kept.
+ */
+export function loadSourceSettings(userDataPath: string, knownSourceIds?: readonly string[], offByDefault: readonly string[] = []): SourceSettings {
+  const file = readSettingsFile(userDataPath)
+  const settings = parseSourceSettings(file, knownSourceIds) ?? DEFAULT_SOURCE_SETTINGS
+  const seen = settings === DEFAULT_SOURCE_SETTINGS ? [] : parseSourceIds((file as { seenSourceIds?: unknown }).seenSourceIds, undefined) ?? []
+  const unseen = offByDefault.filter((id) => !seen.includes(id))
+  if (!unseen.length) return settings
+  return {
+    hiddenSourceIds: [...new Set([...settings.hiddenSourceIds, ...unseen])],
+    excludedSourceIds: [...new Set([...settings.excludedSourceIds, ...unseen])]
+  }
+}
+
+/** Saves the settings; `seenSourceIds` records which sources the user has had a choice about. */
+export function saveSourceSettings(userDataPath: string, settings: SourceSettings, seenSourceIds: readonly string[] = []): void {
   mkdirSync(userDataPath, { recursive: true })
   const path = join(userDataPath, SOURCE_SETTINGS_FILE_NAME)
   const temporaryPath = `${path}.tmp`
-  writeFileSync(temporaryPath, `${JSON.stringify(settings, null, 2)}\n`, 'utf8')
+  writeFileSync(temporaryPath, `${JSON.stringify({ ...settings, seenSourceIds }, null, 2)}\n`, 'utf8')
   renameSync(temporaryPath, path)
 }
 
