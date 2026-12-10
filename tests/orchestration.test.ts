@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 vi.mock('../src/main/scan-runner', () => import('./support/in-process-scan'))
-vi.mock('electron', () => ({ app: { whenReady: () => new Promise<void>(() => {}), on: () => undefined, quit: () => undefined }, BrowserWindow: class {}, Tray: class {}, Menu: { buildFromTemplate: () => ({}) }, nativeImage: { createFromPath: () => ({}) }, ipcMain: { handle: () => undefined } }))
+vi.mock('electron', () => ({ app: { requestSingleInstanceLock: () => true, whenReady: () => new Promise<void>(() => {}), on: () => undefined, quit: () => undefined }, BrowserWindow: class {}, Tray: class {}, Menu: { buildFromTemplate: () => ({}) }, nativeImage: { createFromPath: () => ({}) }, ipcMain: { handle: () => undefined } }))
 
 import { backgroundScanFailure, currentSources, nextZoomFactor, scanAllSources, sourceRoot, zoomShortcutAction } from '../src/main/index'
 import { errorFromSummary, summarizeError } from '../src/main/error-log'

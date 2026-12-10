@@ -67,6 +67,8 @@ export class UpdateController {
       intervalMs?: number
       canInstall?: () => boolean
       onAppImagePathChange?: (appImagePath: string) => void
+      onInstallStart?: () => void
+      onInstallFailed?: () => void
     }
   ) {
     this.settings = { ...(options.settings ?? DEFAULT_UPDATE_SETTINGS) }
@@ -92,6 +94,7 @@ export class UpdateController {
       if (typeof appImagePath === 'string' && appImagePath.length > 0) options.onAppImagePathChange?.(appImagePath)
     })
     options.driver.on('error', () => {
+      if (this.state.status === 'installing') options.onInstallFailed?.()
       if (this.state.status !== 'idle' && this.state.status !== 'unsupported') this.transition('error', this.state.version, null, this.errorMessage(this.state.status))
     })
   }
@@ -147,9 +150,11 @@ export class UpdateController {
     }
     const version = this.state.version
     this.transition('installing', version, 100, 'Installing the update and restarting TokenStats.')
+    this.options.onInstallStart?.()
     try {
       this.options.driver.quitAndInstall(false, true)
     } catch {
+      this.options.onInstallFailed?.()
       this.transition('error', version, null, 'Update installation failed. Try again.')
     }
     return this.getState()
@@ -223,6 +228,6 @@ export class UpdateController {
   }
 }
 
-export function createUpdateController(options: { enabled: boolean; onStateChange: (state: UpdateState) => void; settings?: UpdateSettings; intervalMs?: number; canInstall?: () => boolean; onAppImagePathChange?: (appImagePath: string) => void }): UpdateController {
+export function createUpdateController(options: { enabled: boolean; onStateChange: (state: UpdateState) => void; settings?: UpdateSettings; intervalMs?: number; canInstall?: () => boolean; onAppImagePathChange?: (appImagePath: string) => void; onInstallStart?: () => void; onInstallFailed?: () => void }): UpdateController {
   return new UpdateController({ ...options, driver: autoUpdater as unknown as UpdateDriver })
 }
