@@ -2247,6 +2247,79 @@
         }
       ],
       "notes": "GitHub Copilot provider reference rates (1 AI credit = $0.01). The Gemini 4 Argon and Carbon promotion ended on 2026-12-01; both now list $4.00/$0.20/$20.00, applied to usage from 2026-12-01 (UTC). Other listed rates were rechecked with no changes; the Gemini 3.8 Flash promotion runs through 2026-12-31 and MAI Code 2 / MAI Code 2 Flash promotions until 2027-05-17."
+    },
+    {
+      "id": "openai-codex-2026-12-14",
+      "provider": "openai",
+      "product": "codex",
+      "sourceIds": ["codex-current-user"],
+      "verifiedAt": "2026-12-14",
+      "effectiveFrom": null,
+      "currency": "USD",
+      "unit": {
+        "metric": "tokens",
+        "quantity": 1000000
+      },
+      "pricingBasis": "api_list_price",
+      "billingMode": "standard",
+      "sources": [
+        {
+          "id": "openai-api-pricing",
+          "url": "https://developers.openai.com/api/docs/pricing",
+          "retrievedAt": "2026-12-14"
+        },
+        {
+          "id": "openai-gpt-6.3-astra",
+          "url": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+          "retrievedAt": "2026-12-14"
+        }
+      ],
+      "models": [
+        {
+          "modelId": "gpt-6.3-astra",
+          "matchIds": ["gpt-6.3-astra"],
+          "tiers": [
+            { "id": "short-context", "minimumInputTokens": 0, "maximumInputTokens": 272000, "rates": {"inputTokens": 8, "cachedInputTokens": 0.4, "cacheWriteInputTokens": 10, "outputTokens": 40} },
+            { "id": "long-context", "minimumInputTokens": 272001, "rates": {"inputTokens": 16, "cachedInputTokens": 0.8, "cacheWriteInputTokens": 20, "outputTokens": 60} }
+          ],
+          "sourceIds": ["openai-api-pricing", "openai-gpt-6.3-astra"]
+        }
+      ],
+      "notes": "OpenAI Standard API list prices. Adds GPT-6.3 Astra (same rates as GPT-6.2 Astra); the long-context tier applies to the whole request above 272,000 input tokens. Cache-write rates use 30-minute retention; 12-hour retention, Batch, Flex, Fast, Ultrafast, background, regional, and FedRAMP pricing are excluded. Other listed Codex rates were rechecked with no changes."
+    },
+    {
+      "id": "github-copilot-2026-12-14",
+      "provider": "github",
+      "product": "copilot",
+      "sourceIds": ["copilot-current-user"],
+      "verifiedAt": "2026-12-14",
+      "effectiveFrom": null,
+      "currency": "USD",
+      "unit": {
+        "metric": "tokens",
+        "quantity": 1000000
+      },
+      "pricingBasis": "provider_reference_price",
+      "billingMode": "standard",
+      "sources": [
+        {
+          "id": "github-copilot-models-and-pricing",
+          "url": "https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing",
+          "retrievedAt": "2026-12-14"
+        }
+      ],
+      "models": [
+        {
+          "modelId": "gpt-6.3-astra",
+          "matchIds": ["gpt-6.3-astra"],
+          "tiers": [
+            { "id": "short-context", "minimumInputTokens": 0, "maximumInputTokens": 272000, "rates": {"inputTokens": 8, "cachedInputTokens": 0.4, "cacheWriteInputTokens": 10, "outputTokens": 40} },
+            { "id": "long-context", "minimumInputTokens": 272001, "rates": {"inputTokens": 16, "cachedInputTokens": 0.8, "cacheWriteInputTokens": 20, "outputTokens": 60} }
+          ],
+          "sourceIds": ["github-copilot-models-and-pricing"]
+        }
+      ],
+      "notes": "GitHub Copilot provider reference rates (1 AI credit = $0.01). Adds GPT-6.3 Astra at the GPT-6.2 Astra rates. Other listed rates were rechecked with no changes; the Gemini 3.8 Flash promotion still runs through 2026-12-31 with no post-promotion rate listed, and the MAI Code 2 / MAI Code 2 Flash promotions until 2027-05-17."
     }
   ]
 }

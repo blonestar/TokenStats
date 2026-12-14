@@ -133,6 +133,14 @@ describe('pricing estimates', () => {
     expect(copilot('gemini-4-carbon', 10)?.snapshotId).toBe('github-copilot-2026-11-12')
   })
 
+  it('prices GPT-6.3 Astra from the 2026-12-14 snapshots', () => {
+    const codex = (inputTokens: number, cachedInputTokens: number, outputTokens: number) => estimateEventCost(event({ model: 'gpt-6.3-astra', inputTokens, cachedInputTokens, outputTokens, reasoningOutputTokens: null }))
+    expect(codex(100, 10, 20)).toMatchObject({ amountUsd: 0.001524, snapshotId: 'openai-codex-2026-12-14' })
+    expect(codex(272001, 0, 0)?.amountUsd).toBeCloseTo(4.352016, 9)
+    expect(estimateEventCost(event({ model: 'gpt-6.2-astra', inputTokens: 100, cachedInputTokens: 10, outputTokens: 20, reasoningOutputTokens: null }))?.snapshotId).toBe('openai-codex-2026-11-25')
+    expect(estimateEventCost(event({ sourceId: 'copilot-current-user', model: 'gpt-6.3-astra', inputTokens: 100, cachedInputTokens: 10, outputTokens: 20, reasoningOutputTokens: null }))).toMatchObject({ amountUsd: 0.001524, snapshotId: 'github-copilot-2026-12-14' })
+  })
+
   it('keeps promotional prices for earlier usage and applies the 2026-12-01 standard prices afterwards', () => {
     const codex = (occurredAt: string) => estimateEventCost(event({ occurredAt }))
     expect(codex('2026-11-30T23:59:59.000Z')).toMatchObject({ amountUsd: 0.000882, snapshotId: 'openai-codex-2026-09-23' })
