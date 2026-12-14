@@ -361,14 +361,17 @@
   2027-05-17) for Copilot; Claude prices were rechecked with no changes. The
   2026-12-08 snapshots record the ended promotions with `effectiveFrom`
   2026-12-01: standard GPT-5.6 Sol rates for Codex and $4/$0.20/$20 Gemini 4
-  Argon/Carbon rates for Copilot; Claude prices were again unchanged. Runtime
+  Argon/Carbon rates for Copilot; Claude prices were again unchanged. The
+  2026-12-14 snapshots add `gpt-6.3-astra` (same rates as GPT-6.2 Astra) for
+  Codex and Copilot; the other OpenAI and Copilot rates were rechecked with no
+  changes. Runtime
   estimates select the latest reviewed snapshot for the exact source/model
   pair whose `effectiveFrom` is not later than the event's UTC date, so a
   routed model price does not replace other Claude prices and a price change
   does not reprice earlier usage. The GitHub Copilot
-  base provider-reference snapshot is dated 2026-09-08 (rechecked 2026-12-08
+  base provider-reference snapshot is dated 2026-09-08 (rechecked 2026-12-14
   with no rate changes) and is extended only by the 2026-09-30, 2026-11-12,
-  2026-11-25, and 2026-12-08 additions. The Copilot Gemini 3.8 Flash promotion
+  2026-11-25, 2026-12-08, and 2026-12-14 additions. The Copilot Gemini 3.8 Flash promotion
   ends after 2026-12-31 and needs a follow-up snapshot with `effectiveFrom`
   once GitHub lists the standard rate.
   Older snapshots remain immutable for historical provenance. The dashboard calculates and labels query-time
@@ -465,7 +468,7 @@ readiness.
 ## Verification and handoff
 
 - The current executable checks are `pnpm test`, `pnpm typecheck`, `pnpm build`,
-  `pnpm release:check-version --stable-only -- v0.1.22`,
+  `pnpm release:check-version --stable-only -- v0.1.23`,
   `pnpm package:linux`, and `pnpm package:linux:rpm`. Run `pnpm package:win`
   and `scripts/validate-windows-package.ps1` on a Windows runner; the current
   Fedora host cannot execute that validation. Windows CI run `34980761042`

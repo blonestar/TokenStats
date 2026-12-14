@@ -4,6 +4,11 @@ User-facing changes in each TokenStats release. Entries are grouped under
 `New`, `Improved`, `Fixed`, `Pricing`, and `Platform`. The newest version must
 match `package.json`; the test suite and release workflow enforce this.
 
+## [0.1.23] - 2026-12-14
+
+### Pricing
+- Added GPT-6.3 Astra prices for Codex and Copilot, the same as GPT-6.2 Astra. Other OpenAI and Copilot prices were rechecked and are unchanged.
+
 ## [0.1.22] - 2026-12-09
 
 ### New

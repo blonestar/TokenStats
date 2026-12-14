@@ -4,7 +4,7 @@ Audience: maintainers, adapter authors, and contributors implementing cost estim
 
 Source of truth: `../pricing/api-pricing.json` for reviewed price snapshots and `../pricing/api-pricing.schema.json` for format version 1
 
-Last reviewed: 2026-12-08
+Last reviewed: 2026-12-14
 
 # API pricing catalog
 
@@ -264,6 +264,27 @@ MAI Code 2 / MAI Code 2 Flash promotions until 2027-05-17. OpenAI now also
 lists a 12-hour cache-write rate; like earlier snapshots, the catalog records
 only the 30-minute rate.
 
+## 2026-12-14 additions
+
+The 2026-12-14 review rechecked the OpenAI and GitHub Copilot pages. The new
+snapshots only add GPT-6.3 Astra; every other rate the two pages list matches
+the catalog. The Anthropic page was not rechecked in this review.
+
+- `openai-codex-2026-12-14` adds `gpt-6.3-astra` from the
+  [official OpenAI pricing page](https://developers.openai.com/api/docs/pricing)
+  and the [GPT-6.3 Astra model page](https://developers.openai.com/api/docs/models/gpt-6.3-astra):
+  $8/$0.40/$10/$40 (input/cached/30-minute cache write/output per MTok)
+  through 272,000 input tokens and $16/$0.80/$20/$60 above that, the same
+  rates as GPT-6.2 Astra. Local Codex rollouts report this exact model ID.
+- `github-copilot-2026-12-14` adds `gpt-6.3-astra` at the same rates from the
+  [official GitHub Copilot models and pricing page](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing).
+  GitHub publishes the display name "GPT-6.3 Astra" only; the `matchIds`
+  follow the existing lowercase, hyphenated Copilot form.
+
+The Gemini 3.8 Flash promotion still runs through 2026-12-31 and GitHub lists
+no post-promotion rate yet. The MAI Code 2 / MAI Code 2 Flash promotions run
+until 2027-05-17.
+
 ## OpenAI model identifier reported by Claude Code
 
 The `openai-claude-code-2026-09-25` snapshot maps the exact `gpt-5.6-luna`
@@ -277,7 +298,7 @@ proxy, subscription, or account handled billing.
 ## Current GitHub Copilot snapshot
 
 The `github-copilot-2026-09-08` snapshot was checked again on 2026-09-23,
-2026-11-12, 2026-11-25, and 2026-12-08 against the
+2026-11-12, 2026-11-25, 2026-12-08, and 2026-12-14 against the
 [official GitHub Copilot models and pricing page](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing).
 The prices of every model the page still lists match this snapshot, which stores the OpenAI,
 Anthropic, Google, Microsoft, xAI, and Moonshot tables shown there, including
