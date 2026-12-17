@@ -71,6 +71,8 @@ button { font: inherit; }
 .panel-heading { justify-content: space-between; gap: 12px; }
 .panel-heading h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
 .chart-toggle button { min-width: 48px; }
+.model-panel .panel-heading { flex-wrap: wrap; }
+.model-sort { flex-shrink: 0; }
 .chart-frame { height: 224px; margin-top: 8px; }
 .pie-chart-frame { max-width: 340px; margin-right: auto; margin-left: auto; }
 .model-list { margin-top: 5px; }

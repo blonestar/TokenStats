@@ -16,7 +16,8 @@ import {
 import { Bar, Line, Pie } from 'react-chartjs-2'
 import { DEFAULT_REFRESH_SETTINGS, DEFAULT_SOURCE_SETTINGS, DEFAULT_UPDATE_SETTINGS, IDLE_SCAN_STATE, type CostEstimate, type CustomDateRange, type Dashboard, type DashboardUsage, type DashboardPreset, type DashboardPeriod, type DashboardQuery, type RefreshSettings, type ScanState, type SourceSettings, type UpdateSettings, type UpdateState } from '../../shared/contracts'
 import tokenStatsIcon from '../../../assets/icons/64x64.png'
-import { isCustomRange, loadDashboardPreferences, saveDashboardPreferences, type DashboardChartType } from './dashboard-preferences'
+import { sortModelTotals } from './model-sort'
+import { isCustomRange, loadDashboardPreferences, saveDashboardPreferences, type DashboardChartType, type ModelSort } from './dashboard-preferences'
 import { exact, scanDate, sourceIndicatorClass, sourceReady, sourceStatusNote } from './format'
 import { ReportProblemDialog } from './ReportProblemDialog'
 import { SettingsPage } from './settings/SettingsPage'
@@ -140,6 +141,7 @@ function App(): React.JSX.Element {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [chartType, setChartType] = useState<DashboardChartType>(preferences.chartType)
+  const [modelSort, setModelSort] = useState<ModelSort>(preferences.modelSort)
   const [version, setVersion] = useState<string | null>(null)
   const [updateState, setUpdateState] = useState<UpdateState>({ status: 'idle', version: null, progress: null, message: null, canInstall: false, settings: DEFAULT_UPDATE_SETTINGS, lastCheckedAt: null, nextCheckAt: null })
   const requestSequence = useRef(0)
@@ -148,7 +150,7 @@ function App(): React.JSX.Element {
   const scanReason = useRef<ScanState['reason']>('startup')
   const scanning = scanState.status === 'scanning'
 
-  useEffect(() => { saveDashboardPreferences({ period, chartType, customRange }) }, [period, chartType, customRange])
+  useEffect(() => { saveDashboardPreferences({ period, chartType, customRange, modelSort }) }, [period, chartType, customRange, modelSort])
   useEffect(() => { void window.tokenStats.getVersion().then(setVersion).catch(() => setVersion(null)) }, [])
   useEffect(() => {
     const unsubscribe = window.tokenStats.onUpdateState(setUpdateState)
@@ -368,7 +370,7 @@ function App(): React.JSX.Element {
       {loading && <span className="refreshing" aria-live="polite">Refreshing data…</span>}
     </section>
 
-    {noIncludedSources ? <NoSourcesState hasVisibleSources={visibleSources.length > 0} onOpenSettings={() => setView('settings')} /> : data.eventCount === 0 && importing ? <DashboardPlaceholder note="Reading local usage. Numbers appear here as each harness is imported." /> : data.eventCount === 0 ? <EmptyState data={data} scanning={busy} onScan={scan} onReportProblem={() => setReportOpen(true)} /> : <DashboardView data={data} chartType={chartType} setChartType={setChartType} />}
+    {noIncludedSources ? <NoSourcesState hasVisibleSources={visibleSources.length > 0} onOpenSettings={() => setView('settings')} /> : data.eventCount === 0 && importing ? <DashboardPlaceholder note="Reading local usage. Numbers appear here as each harness is imported." /> : data.eventCount === 0 ? <EmptyState data={data} scanning={busy} onScan={scan} onReportProblem={() => setReportOpen(true)} /> : <DashboardView data={data} chartType={chartType} setChartType={setChartType} modelSort={modelSort} setModelSort={setModelSort} />}
     </>}
     {view === 'dashboard' && <SourceFooter sources={visibleSources} excludedSourceIds={sourceSettings.excludedSourceIds} onToggle={(sourceId) => toggleSourceIncluded(sourceId).catch(() => setError('Source settings could not be saved.'))} />}
     {resetting && <ScanOverlay />}
@@ -424,9 +426,10 @@ function EmptyState({ data, scanning, onScan, onReportProblem }: { data: Dashboa
   const description = hasScanned ? `No recorded token usage was found for ${humanRange(data)}. Try another period or refresh local sources for newly available history. TokenStats never stores prompt or response content.` : 'Refresh local Codex, Claude Code & Desktop, GitHub Copilot, and Antigravity CLI histories to import token metadata. TokenStats never stores prompt or response content.'
   return <section className="empty-state"><p className="section-kicker">{hasScanned ? 'No usage recorded for this period' : 'No usage data yet'}</p><h2>{title}</h2><p>{description}</p><button className="scan-button" onClick={() => void onScan()} disabled={scanning} aria-busy={scanning}>{scanning ? 'Refreshing local data…' : 'Refresh local sources'}</button><p className="empty-state-help">Expected usage here? <button type="button" className="link-button" onClick={onReportProblem}>Report a problem</button></p></section>
 }
-function DashboardView({ data, chartType, setChartType }: { data: Dashboard; chartType: DashboardChartType; setChartType: (type: DashboardChartType) => void }): React.JSX.Element {
+function DashboardView({ data, chartType, setChartType, modelSort, setModelSort }: { data: Dashboard; chartType: DashboardChartType; setChartType: (type: DashboardChartType) => void; modelSort: ModelSort; setModelSort: (sort: ModelSort) => void }): React.JSX.Element {
   const labels = useMemo(() => bucketLabels(data), [data])
-  const modelTotals = useMemo(() => [...data.modelTotals].sort((a, b) => tokens(b.totalTokens) - tokens(a.totalTokens) || a.sourceId.localeCompare(b.sourceId) || a.model.localeCompare(b.model)), [data])
+  const modelTotals = useMemo(() => sortModelTotals(data.modelTotals, 'tokens'), [data])
+  const breakdownModels = useMemo(() => sortModelTotals(data.modelTotals, modelSort), [data, modelSort])
   const series = useMemo(() => {
     const seen = new Map<string, { sourceId: string; model: string }>()
     for (const item of [...modelTotals, ...data.trend]) seen.set(seriesKey(item.sourceId, item.model), { sourceId: item.sourceId, model: item.model })
@@ -501,7 +504,7 @@ function DashboardView({ data, chartType, setChartType }: { data: Dashboard; cha
         <CacheInsights data={data} />
         <section className="token-breakdown" aria-labelledby="token-breakdown"><div><p className="section-kicker">Reported fields</p><h2 id="token-breakdown">Token breakdown</h2></div><div className="category-list">{data.categories.map((category) => <div key={category.category}><span>{category.category}</span><strong title={`${exact(category.tokens)} tokens`}>{exact(category.tokens)}</strong></div>)}</div><p>Input includes cache reads and writes. The period total uses the reported total.</p></section>
       </div>
-      <ModelBreakdown data={data} models={modelTotals} total={tokens(data.totals.totalTokens)} colors={seriesColors} activeModel={activeModel} selectedModel={selectedModel} onModelHover={setHoveredModel} onModelSelect={(key) => setSelectedModel((current) => key === null || current === key ? null : key)} />
+      <ModelBreakdown data={data} models={breakdownModels} sort={modelSort} onSortChange={setModelSort} total={tokens(data.totals.totalTokens)} colors={seriesColors} activeModel={activeModel} selectedModel={selectedModel} onModelHover={setHoveredModel} onModelSelect={(key) => setSelectedModel((current) => key === null || current === key ? null : key)} />
     </section>
   </>
 }
@@ -570,8 +573,8 @@ function ModelDetails({ id, data, model }: { id: string; data: Dashboard; model:
   </div>
 }
 
-function ModelBreakdown({ data, models, total, colors, activeModel, selectedModel, onModelHover, onModelSelect }: { data: Dashboard; models: Dashboard['modelTotals']; total: number; colors: Map<string, string>; activeModel: string | null; selectedModel: string | null; onModelHover: (key: string | null) => void; onModelSelect: (key: string | null) => void }): React.JSX.Element {
-  return <article className="model-panel"><div className="panel-heading"><div><p className="section-kicker">Model breakdown · click a model to pin it</p><h2>Where tokens went</h2></div></div><div className="model-list">{models.map((model, index) => {
+function ModelBreakdown({ data, models, sort, onSortChange, total, colors, activeModel, selectedModel, onModelHover, onModelSelect }: { data: Dashboard; models: Dashboard['modelTotals']; sort: ModelSort; onSortChange: (sort: ModelSort) => void; total: number; colors: Map<string, string>; activeModel: string | null; selectedModel: string | null; onModelHover: (key: string | null) => void; onModelSelect: (key: string | null) => void }): React.JSX.Element {
+  return <article className="model-panel"><div className="panel-heading"><div><p className="section-kicker">Model breakdown · click a model to pin it</p><h2>Where tokens went</h2></div><div className="segmented-control model-sort" role="group" aria-label="Sort models by"><button onClick={() => onSortChange('tokens')} aria-pressed={sort === 'tokens'} title="Sort by reported tokens">Tokens</button><button onClick={() => onSortChange('cost')} aria-pressed={sort === 'cost'} title="Sort by estimated API-equivalent cost; models without a price come last">Est. cost</button></div></div><div className="model-list">{models.map((model, index) => {
     const key = seriesKey(model.sourceId, model.model); const value = tokens(model.totalTokens); const share = total > 0 ? (value / total) * 100 : 0; const unknown = model.model === 'Unknown'; const selected = selectedModel === key; const detailsId = `model-details-${index}`
     return <React.Fragment key={`${model.model}-${model.sourceId}`}>
       <div className={`model-row${activeModel === key ? ' is-active' : ''}${selected ? ' is-selected' : ''}`} role="button" tabIndex={0} aria-pressed={selected} aria-expanded={selected} aria-controls={selected ? detailsId : undefined} title={selected ? 'Click to unpin' : 'Click to pin this model and show details'} onClick={() => onModelSelect(key)} onMouseEnter={() => onModelHover(key)} onMouseLeave={() => onModelHover(null)} onFocus={() => onModelHover(key)} onBlur={() => onModelHover(null)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onModelSelect(key) } else if (event.key === 'Escape') { onModelHover(null); onModelSelect(null) } }}><span className="model-dot" style={{ backgroundColor: colors.get(key) }} aria-hidden="true" /><div className="model-name"><strong title={unknown ? unknownModelNote : undefined}>{seriesLabel(data, model.sourceId, model.model)}</strong><span>{exact(model.eventCount)} {model.eventCount === 1 ? 'event' : 'events'} · {share.toFixed(1)}%{cacheHitRate(model) !== null && <> · <span className="model-cache" title="Share of input tokens read from the prompt cache">{percent(cacheHitRate(model))} cached</span></>}{model.supplementalTokens > 0 && <> · <span className="model-supplemental" title={supplementalNote}>{compact(model.supplementalTokens)} not in transcript</span></>}</span>{unknown && <small>Model identifier missing in source log</small>}</div><div className="model-value"><strong title={`${exact(value)} tokens`}>{exact(value)}</strong><span>{compact(value)} tokens</span><span className={`model-cost is-${model.estimatedCost.coverage}`} title={unknown ? unknownModelNote : costTitle(model.estimatedCost, data)}>{costText(model.estimatedCost)}</span></div></div>
