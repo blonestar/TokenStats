@@ -4,6 +4,11 @@ User-facing changes in each TokenStats release. Entries are grouped under
 `New`, `Improved`, `Fixed`, `Pricing`, and `Platform`. The newest version must
 match `package.json`; the test suite and release workflow enforce this.
 
+## [0.1.24] - 2026-12-17
+
+### New
+- The model breakdown ("Where tokens went") can be sorted by tokens or by estimated cost. Models without a price come last when sorting by cost. The choice is remembered across restarts.
+
 ## [0.1.23] - 2026-12-14
 
 ### Pricing

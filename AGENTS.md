@@ -203,8 +203,11 @@
   that model's chart color and mutes the other series/segments to gray;
   clicking a row (or Enter/Space) pins that highlight until the row is clicked
   again or Escape is pressed, and a pin survives data refreshes while the
-  model remains in the period. The
-  selected period, custom range, and chart type are persisted in renderer
+  model remains in the period. A segmented control in the model breakdown
+  heading sorts its rows by tokens or by estimated cost
+  (`src/renderer/src/model-sort.ts`; unpriced models last, ties by tokens);
+  the chart and pie keep token order. The selected period, custom range,
+  chart type, and model sort are persisted in renderer
   `localStorage` across refreshes and application restarts.
   The bottom source
   cards are toggles: clicking one excludes that harness from all dashboard
@@ -468,7 +471,7 @@ readiness.
 ## Verification and handoff
 
 - The current executable checks are `pnpm test`, `pnpm typecheck`, `pnpm build`,
-  `pnpm release:check-version --stable-only -- v0.1.23`,
+  `pnpm release:check-version --stable-only -- v0.1.24`,
   `pnpm package:linux`, and `pnpm package:linux:rpm`. Run `pnpm package:win`
   and `scripts/validate-windows-package.ps1` on a Windows runner; the current
   Fedora host cannot execute that validation. Windows CI run `34980761042`
