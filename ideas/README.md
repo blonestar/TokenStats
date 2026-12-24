@@ -50,6 +50,7 @@ relevant decisions and validation spikes are complete.
 - [08 — alerts and background monitoring](./08-alerts-and-background-monitoring.md)
 - [09 — versioning and update channels](./09-versioning-and-update-channels.md)
 - [10 — custom window shell and tray behavior](./10-window-shell-and-tray.md)
+- [11 — remote pricing catalog delivery](./11-remote-pricing-catalog.md) (proposal)
 
 ## Most important principle
 
