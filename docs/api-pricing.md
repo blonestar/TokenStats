@@ -4,7 +4,7 @@ Audience: maintainers, adapter authors, and contributors implementing cost estim
 
 Source of truth: `../pricing/api-pricing.json` for reviewed price snapshots and `../pricing/api-pricing.schema.json` for format version 1
 
-Last reviewed: 2026-12-14
+Last reviewed: 2026-12-24
 
 # API pricing catalog
 
@@ -281,9 +281,37 @@ the catalog. The Anthropic page was not rechecked in this review.
   GitHub publishes the display name "GPT-6.3 Astra" only; the `matchIds`
   follow the existing lowercase, hyphenated Copilot form.
 
-The Gemini 3.8 Flash promotion still runs through 2026-12-31 and GitHub lists
-no post-promotion rate yet. The MAI Code 2 / MAI Code 2 Flash promotions run
+At the time of review, GitHub listed introductory Gemini 3.8 Flash pricing
+through 2026-12-31. The MAI Code 2 and MAI Code 2 Flash promotions run
 until 2027-05-17.
+
+## 2026-12-24 review
+
+The [Anthropic list prices](https://platform.claude.com/docs/en/about-claude/pricing)
+and [Claude release announcement](https://claude.com/changelog/claude-opus-5-6-and-sonnet-5-6)
+support two new models effective 2026-12-21 for Claude Code & Desktop.
+Rates are USD per million tokens in input, cached input, five-minute cache
+write, one-hour cache write, and output order:
+
+- `claude-opus-5-6` at $4/$0.20/$5/$8/$20.
+- `claude-sonnet-5-6` at $2/$0.10/$2.50/$4/$10.
+
+The [GitHub Copilot pricing table](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing)
+lists the same Claude rates for `claude-opus-5.6` and `claude-sonnet-5.6`,
+with a single cache-write rate. Both apply from their
+[2026-12-21 release](https://blog.github.com/changelog/2026-12-21-claude-opus-5-6-and-claude-sonnet-5-6-in-github-copilot/).
+Two other Copilot additions use input, cached input, and output rates:
+
+- `kimi-k3.1-pro` at $2/$0.20/$10 from its
+  [2026-12-15 release](https://blog.github.com/changelog/2026-12-15-kimi-k3-1-pro-is-now-available-in-github-copilot/).
+- `gemini-helium` at $1.50/$0.075/$7.50 from its
+  [2026-12-18 release](https://blog.github.com/changelog/2026-12-18-gemini-helium-in-github-copilot/).
+
+The [OpenAI Standard rates](https://developers.openai.com/api/docs/pricing)
+for current Codex models match the catalog. GitHub
+[deprecated Gemini 3.8 Flash in most Copilot experiences](https://blog.github.com/changelog/2026-12-15-github-copilot-models-deprecated-on-december-14-2026/)
+on 2026-12-14 and removed it from the pricing table. Earlier snapshots
+retain the documented rates for historical estimates.
 
 ## OpenAI model identifier reported by Claude Code
 
@@ -295,7 +323,7 @@ the catalog records the official long-context tier separately. This is an
 API-equivalent estimate for the observed model ID. It does not establish which
 proxy, subscription, or account handled billing.
 
-## Current GitHub Copilot snapshot
+## GitHub Copilot base snapshot
 
 The `github-copilot-2026-09-08` snapshot was checked again on 2026-09-23,
 2026-11-12, 2026-11-25, 2026-12-08, and 2026-12-14 against the
@@ -303,7 +331,7 @@ The `github-copilot-2026-09-08` snapshot was checked again on 2026-09-23,
 The prices of every model the page still lists match this snapshot, which stores the OpenAI,
 Anthropic, Google, Microsoft, xAI, and Moonshot tables shown there, including
 GPT-6 Astra, Gemini 3.7/3.8 Flash, MAI-Code-1.1-Flash, Grok 4.6, and Claude
-Fable 5.1 entries. GitHub's Gemini 3.6/3.7/3.8 Flash promotional rate is
-recorded through 2026-12-31, after which a follow-up snapshot is required.
+Fable 5.1 entries. The dated snapshots above record later additions and price
+changes.
 Copilot code completions and next-edit suggestions
 are excluded because GitHub documents a separate counting mechanism for them.

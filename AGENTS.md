@@ -367,16 +367,16 @@
   Argon/Carbon rates for Copilot; Claude prices were again unchanged. The
   2026-12-14 snapshots add `gpt-6.3-astra` (same rates as GPT-6.2 Astra) for
   Codex and Copilot; the other OpenAI and Copilot rates were rechecked with no
-  changes. Runtime
+  changes. The 2026-12-24 review adds Claude Opus 5.6 and Sonnet 5.6 for the
+  Claude Code & Desktop and Copilot sources from 2026-12-21, Gemini Helium for
+  Copilot from 2026-12-18, and Kimi K3.1 Pro for Copilot from 2026-12-15. Runtime
   estimates select the latest reviewed snapshot for the exact source/model
   pair whose `effectiveFrom` is not later than the event's UTC date, so a
   routed model price does not replace other Claude prices and a price change
   does not reprice earlier usage. The GitHub Copilot
-  base provider-reference snapshot is dated 2026-09-08 (rechecked 2026-12-14
-  with no rate changes) and is extended only by the 2026-09-30, 2026-11-12,
-  2026-11-25, 2026-12-08, and 2026-12-14 additions. The Copilot Gemini 3.8 Flash promotion
-  ends after 2026-12-31 and needs a follow-up snapshot with `effectiveFrom`
-  once GitHub lists the standard rate.
+  base provider-reference snapshot is dated 2026-09-08 and is extended by
+  dated snapshots. GitHub deprecated Gemini 3.8 Flash across most Copilot
+  experiences on 2026-12-14, and its rate is retained for historical estimates.
   Older snapshots remain immutable for historical provenance. The dashboard calculates and labels query-time
   API-equivalent estimates for complete Codex, Claude Code, and Copilot token
   snapshots with snapshot/date and coverage metadata; incomplete subscription

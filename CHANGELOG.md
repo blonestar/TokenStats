@@ -9,6 +9,9 @@ match `package.json`; the test suite and release workflow enforce this.
 ### New
 - The model breakdown ("Where tokens went") can be sorted by tokens or by estimated cost. Models without a price come last when sorting by cost. The choice is remembered across restarts.
 
+### Pricing
+- Added Claude Opus 5.6 and Sonnet 5.6 prices for Claude Code, Claude Desktop, and GitHub Copilot, plus Gemini Helium and Kimi K3.1 Pro prices for Copilot.
+
 ## [0.1.23] - 2026-12-14
 
 ### Pricing
